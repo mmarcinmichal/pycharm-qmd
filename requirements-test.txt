@@ -1,9 +1,0 @@
-# Python packages needed by the test suite (CI installs exactly this file).
-# For users of the plugin only the interpreter itself is required; see "Requirements" in README.md.
-ipykernel
-jupyter_client
-pandas
-matplotlib
-plotly
-# pandas Styler (df.style) needs it
-jinja2

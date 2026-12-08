@@ -126,7 +126,10 @@ Wystarczy Git i dowolna Java 17+. Build sam pobiera PyCharma 2026.3, a gdy w sys
 ./gradlew runIde        # PyCharm w piaskownicy z wtyczką
 ```
 
-Testy kernela wymagają Pythona 3 w `PATH` z pakietami z `requirements-test.txt`. Lokalne ustawienia (zainstalowany
+Testy kernela wymagają Pythona 3 w `PATH` z grupą zależności `test` z `pyproject.toml`
+(`pip install --group test`, pip >= 25.1, albo `uv pip install --group test`). `pyproject.toml` zawiera wyłącznie
+grupy zależności (PEP 735), bo repozytorium to wtyczka, a nie pakiet Pythona. Te same listy (`jupyter`,
+`rich-outputs`) opisują opcjonalne pakiety dla użytkowników. Lokalne ustawienia (zainstalowany
 PyCharm `pycharmPath=…`, JDK 25 `org.gradle.java.installations.paths=…`) trzymaj w `~/.gradle/gradle.properties`,
 nigdy w repozytorium.
 

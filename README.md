@@ -99,7 +99,8 @@ configuration, never in the project:
 | [Quarto CLI](https://quarto.org/docs/get-started/) 1.4+ | optional | Render / Preview                       |
 
 Install the Python packages into the project interpreter, e.g.
-`pip install ipykernel jupyter_client matplotlib pandas plotly`.
+`pip install ipykernel jupyter_client matplotlib pandas plotly`. The same lists are kept as dependency groups
+(`jupyter`, `rich-outputs`) in `pyproject.toml`.
 
 ## Installation
 
@@ -133,8 +134,10 @@ if no JDK 25 is installed, a JDK 25 toolchain (via foojay).
 ./gradlew runIde        # a sandbox PyCharm with the plugin installed
 ```
 
-The kernel tests need a Python 3 on `PATH` with the packages from `requirements-test.txt`. The Plotly test runs
-only when `QMD_TEST_PYTHON` points to an interpreter with `plotly`.
+The kernel tests need a Python 3 on `PATH` with the `test` dependency group of `pyproject.toml`
+(`pip install --group test`, pip >= 25.1, or `uv pip install --group test`). The Plotly test runs only when
+`QMD_TEST_PYTHON` points to an interpreter with `plotly`. `pyproject.toml` holds dependency groups only (PEP 735):
+the repository is a plugin, not a Python package.
 
 **Optional local settings** belong in `~/.gradle/gradle.properties`, never in the repository:
 

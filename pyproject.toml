@@ -1,0 +1,30 @@
+# Python side of QMD Editor.
+#
+# This repository is a PyCharm plugin (Kotlin, built with Gradle), not a Python package: the Python scripts in
+# src/main/resources/qmd/ ship inside the plugin and run in the user's interpreter. So there is no [project] table
+# and nothing to `pip install .` — only dependency groups (PEP 735) describing the optional Python packages.
+#
+#   pip install --group test        # pip >= 25.1
+#   uv pip install --group test
+#
+# Versions are intentionally not pinned: CI installs the latest releases, like a new user would, so breaking changes
+# in these libraries show up in CI first.
+
+[dependency-groups]
+# The Jupyter engine (full IPython). Without these packages the plugin falls back to its built-in engine.
+jupyter = [
+    "ipykernel",
+    "jupyter_client",
+]
+# Rich outputs: figures, native pandas tables, interactive Plotly figures.
+rich-outputs = [
+    "matplotlib",
+    "pandas",
+    "plotly",
+]
+# Everything the test suite (./gradlew test) needs.
+test = [
+    { include-group = "jupyter" },
+    { include-group = "rich-outputs" },
+    "jinja2",  # pandas Styler (df.style) used by the tests
+]
