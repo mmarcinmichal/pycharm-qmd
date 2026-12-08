@@ -1,5 +1,7 @@
 # Quarto QMD Runner – wtyczka do PyCharma
 
+[![Build](https://github.com/mmarcinmichal/pycharm-qmd/actions/workflows/build.yml/badge.svg)](https://github.com/mmarcinmichal/pycharm-qmd/actions/workflows/build.yml)
+
 Uruchamianie komórek Pythona w dokumentach Quarto (`.qmd`) w stylu RStudio. Klikasz ▶ przy komórce,
 a wynik pojawia się bezpośrednio pod nią w edytorze.
 
@@ -55,22 +57,48 @@ działają normalnie. Wszystkie akcje są też w menu kontekstowym edytora i w T
 
 ## Instalacja
 
-1. `Settings → Plugins → ⚙ → Install Plugin from Disk…`
-2. Wybierz `build/distributions/pycharm-qmd-plugin-0.1.0.zip`.
+1. Pobierz ZIP: artefakt `plugin-zip` z ostatniego przebiegu [GitHub Actions](https://github.com/mmarcinmichal/pycharm-qmd/actions)
+   albo zbuduj go sam (`gradlew buildPlugin` → `build/distributions/`).
+2. `Settings → Plugins → ⚙ → Install Plugin from Disk…` i wskaż ZIP.
 3. Zrestartuj PyCharma i otwórz `samples/demo.qmd`.
+
+## Kompatybilność
+
+| PyCharm            | Build | Status                                   |
+|--------------------|-------|------------------------------------------|
+| 2026.3 – 2026.3.x  | 263.* | wspierany, sprawdzany przez Plugin Verifier |
+
+Wtyczka jest kompilowana przeciwko najniższej wspieranej wersji (2026.3). Przy każdym pushu
+[IntelliJ Plugin Verifier](https://github.com/JetBrains/intellij-plugin-verifier) sprawdza zgodność binarną
+z obiema granicami zakresu (`verifierPycharmVersions` w `gradle.properties`). Zakres nie jest otwarty w górę:
+nowa linia PyCharma (264.*) zostanie dodana po weryfikacji.
 
 ## Budowanie i rozwój
 
-Wymagany jest tylko zainstalowany PyCharm 2026.3. Jego JBR służy jako JDK, a instalacja jako platforma kompilacji
-(ścieżka jest w `gradle.properties`).
+Wystarczy Git i dowolna Java 17+ do uruchomienia Gradle. Build sam pobiera PyCharma 2026.3 (wersja z
+`platformVersion`), a gdy w systemie nie ma JDK 25, także JDK 25 (toolchain przez foojay).
 
-```powershell
-$env:JAVA_HOME = "C:\Program Files\JetBrains\PyCharm 2026.3\jbr"
-.\gradlew buildPlugin   # -> build/distributions/*.zip
-.\gradlew test          # testy headless, w tym prawdziwe wykonanie komórek przez kernel
-                        # (test Plotly wymaga: $env:QMD_TEST_PYTHON = "<venv z plotly>\Scripts\python.exe")
-.\gradlew runIde        # PyCharm w piaskownicy z załadowaną wtyczką
+```shell
+./gradlew buildPlugin   # -> build/distributions/*.zip
+./gradlew test          # testy headless, w tym prawdziwe wykonanie komórek przez kernel
+./gradlew verifyPlugin  # Plugin Verifier dla wersji z verifierPycharmVersions
+./gradlew runIde        # PyCharm w piaskownicy z załadowaną wtyczką
 ```
+
+Testy kernela wymagają Pythona 3 z `ipykernel jupyter_client pandas matplotlib` w PATH. Test Plotly uruchamia się
+tylko wtedy, gdy zmienna `QMD_TEST_PYTHON` wskazuje interpreter z zainstalowanym `plotly`.
+
+**Opcjonalne ustawienia lokalne** trzymaj w `~/.gradle/gradle.properties` (nigdy w repozytorium):
+
+```properties
+# użyj zainstalowanego PyCharma zamiast pobierać go (albo zmienna PYCHARM_PATH)
+pycharmPath=<katalog instalacji PyCharma>
+# wskaż istniejący JDK 25, np. JBR z PyCharma, zamiast pobierać toolchain
+org.gradle.java.installations.paths=<katalog JDK 25>
+```
+
+CI (`.github/workflows/build.yml`) na każdy push i pull request buduje wtyczkę, uruchamia testy z prawdziwym
+Pythonem, publikuje ZIP jako artefakt i uruchamia Plugin Verifier.
 
 ## Architektura
 
@@ -98,7 +126,7 @@ Strona Kotlinowa nie wie, który silnik działa. Tracebacki z obu silników są 
 Pomysły z prototypu „Quarto Cells” wcielone w tę wersję: silnik Jupyter, stop-on-error, `clear_output`,
 `eval: no/off`, wcięcie fence do 3 spacji (CommonMark) oraz limit rozmiaru obrazów.
 
-## Ograniczenia (v0.1)
+## Ograniczenia
 
 - Wykonywane są tylko komórki Pythona. `{r}`, `{bash}` itd. są podświetlane, ale nie uruchamiane.
 - Wyniki żyją w pamięci IDE do zamknięcia projektu i nie są zapisywane do pliku.

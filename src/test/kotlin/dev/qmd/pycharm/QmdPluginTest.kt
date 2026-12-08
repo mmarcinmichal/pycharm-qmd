@@ -277,12 +277,12 @@ class QmdPluginTest : BasePlatformTestCase() {
                 val fig = out.items.filterIsInstance<OutputItem.Html>().single()
                 assertEquals(HtmlKind.PLOTLY, fig.kind)
                 assertTrue(engine, fig.content.contains("\"scatter\""))
-                assertTrue(engine + ": " + fig.plotlyJs, fig.plotlyJs!!.endsWith("plotly.min.js") && java.io.File(fig.plotlyJs!!).isFile)
+                assertTrue(engine + ": " + fig.plotlyJs, fig.plotlyJs!!.endsWith("plotly.min.js") && java.io.File(fig.plotlyJs).isFile)
                 assertTrue(out.items.last() is OutputItem.Text) // print after fig.show() keeps its order
 
                 val page = QmdHtmlOutput.buildPage(listOf(fig), editor, autoHeight = false, title = "t")
                 assertTrue(page.contains("Plotly.newPlot"))
-                assertTrue(page.contains(java.io.File(fig.plotlyJs!!).toURI().toString()))
+                assertTrue(page.contains(java.io.File(fig.plotlyJs).toURI().toString()))
                 assertTrue(page.contains("height:300px"))
                 if (engine == "builtin") {
                     val inlays = editor.inlayModel.getBlockElementsInRange(0, editor.document.textLength)

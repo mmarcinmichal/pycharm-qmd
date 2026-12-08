@@ -2,7 +2,6 @@ package dev.qmd.pycharm
 
 import com.intellij.execution.RunContentExecutor
 import com.intellij.execution.configurations.GeneralCommandLine
-import com.intellij.execution.configurations.PathEnvironmentVariableUtil
 import com.intellij.execution.process.KillableColoredProcessHandler
 import com.intellij.execution.process.ProcessEvent
 import com.intellij.execution.process.ProcessHandler
@@ -32,14 +31,20 @@ object QuartoCli {
         System.getProperty("qmd.quarto")?.takeIf { File(it).isFile }?.let { return it }
         System.getenv("QUARTO_PATH")?.takeIf { File(it).isFile }?.let { return it }
         val names = if (SystemInfo.isWindows) listOf("quarto.exe", "quarto.cmd") else listOf("quarto")
-        for (n in names) PathEnvironmentVariableUtil.findInPath(n)?.let { return it.absolutePath }
+        for (n in names) QmdUtil.findOnPath(n).firstOrNull()?.let { return it.absolutePath }
         val home = System.getProperty("user.home")
-        val candidates = if (SystemInfo.isWindows) listOf(
-            "C:/Program Files/Quarto/bin/quarto.exe",
-            "${System.getenv("LOCALAPPDATA")}/Programs/Quarto/bin/quarto.exe",
-            "C:/Program Files/RStudio/resources/app/bin/quarto/bin/quarto.exe",
-            "C:/Program Files/Posit/Positron/resources/app/quarto/bin/quarto.exe",
-        ) else listOf(
+        val candidates = if (SystemInfo.isWindows) {
+            // default install locations of Quarto and of the copies bundled with RStudio / Positron
+            val programFiles = System.getenv("ProgramFiles")
+            val localAppData = System.getenv("LOCALAPPDATA")
+            listOfNotNull(
+                programFiles?.let { "$it/Quarto/bin/quarto.exe" },
+                localAppData?.let { "$it/Programs/Quarto/bin/quarto.exe" },
+                programFiles?.let { "$it/RStudio/resources/app/bin/quarto/bin/quarto.exe" },
+                programFiles?.let { "$it/Posit/Positron/resources/app/quarto/bin/quarto.exe" },
+                localAppData?.let { "$it/Programs/Positron/resources/app/quarto/bin/quarto.exe" },
+            )
+        } else listOf(
             "/usr/local/bin/quarto", "/opt/quarto/bin/quarto", "/Applications/quarto/bin/quarto",
             "$home/.local/bin/quarto", "/Applications/RStudio.app/Contents/Resources/app/quarto/bin/quarto",
         )
@@ -162,7 +167,7 @@ class QuartoService(private val project: Project) : Disposable {
         if (output.extension.equals("html", true) && QmdHtmlOutput.isSupported()) {
             HTMLEditorProvider.openEditor(project, output.name, output.toURI().toString(), null)
         } else {
-            BrowserUtil.browse(output) // PDF, DOCX, … open with the system application
+            BrowserUtil.browse(output.toURI()) // PDF, DOCX, … open with the system application
         }
     }
 

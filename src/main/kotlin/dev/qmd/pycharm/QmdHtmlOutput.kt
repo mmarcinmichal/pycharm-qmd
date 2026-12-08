@@ -77,7 +77,7 @@ object QmdHtmlOutput {
 
     fun openInBrowser(items: List<OutputItem.Html>, title: String) {
         val page = writePage(items, null, autoHeight = false, title = title)
-        BrowserUtil.browse(page)
+        BrowserUtil.browse(page.toURI())
     }
 
     private fun initialHeight(item: OutputItem.Html): Int = when (item.kind) {

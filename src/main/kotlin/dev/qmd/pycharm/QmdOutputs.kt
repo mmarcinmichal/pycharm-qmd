@@ -16,6 +16,7 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.Key
 import com.intellij.ui.ColorUtil
 import com.intellij.ui.JBColor
+import com.intellij.ui.scale.JBUIScale
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
 import java.awt.Color
@@ -256,8 +257,8 @@ class QmdOutputRenderer(private val editor: Editor, val output: ChunkOutput, pri
 
     private fun imageSize(item: OutputItem.Image, width: Int): Rectangle {
         val logicalScale = 100.0 / item.dpi.coerceAtLeast(1)
-        var w = item.image.width * logicalScale * JBUI.scale(1f)
-        var h = item.image.height * logicalScale * JBUI.scale(1f)
+        var w = item.image.width * logicalScale * JBUIScale.scale(1f)
+        var h = item.image.height * logicalScale * JBUIScale.scale(1f)
         val maxW = (width - 2 * pad - JBUI.scale(8)).toDouble()
         val maxH = JBUI.scale(700).toDouble()
         val f = min(1.0, min(maxW / w, maxH / h))

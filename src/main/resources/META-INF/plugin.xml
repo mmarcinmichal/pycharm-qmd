@@ -1,7 +1,7 @@
 <idea-plugin>
-    <id>dev.qmd.pycharm</id>
+    <id>io.github.mmarcinmichal.qmd</id>
     <name>Quarto QMD Runner</name>
-    <vendor>qmd-runner</vendor>
+    <vendor url="https://github.com/mmarcinmichal/pycharm-qmd">pycharm-qmd</vendor>
     <description><![CDATA[
     Run Python code chunks of <b>Quarto (.qmd)</b> documents directly in the editor, RStudio style.
     <ul>

@@ -1,4 +1,6 @@
+import org.jetbrains.intellij.platform.gradle.IntelliJPlatformType
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
+import org.jetbrains.intellij.platform.gradle.tasks.VerifyPluginTask.FailureLevel
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -16,24 +18,27 @@ repositories {
     }
 }
 
+// Optional, never committed: point to an installed PyCharm to skip the download, e.g. in
+// ~/.gradle/gradle.properties (pycharmPath=...) or with the PYCHARM_PATH environment variable.
+val localPycharm = providers.gradleProperty("pycharmPath").orElse(providers.environmentVariable("PYCHARM_PATH"))
+
 dependencies {
     intellijPlatform {
-        local(providers.gradleProperty("pycharmPath"))
+        if (localPycharm.isPresent) local(localPycharm)
+        else pycharm(providers.gradleProperty("platformVersion"))
         bundledPlugin("org.intellij.plugins.markdown")
         bundledPlugin("com.intellij.modules.jcef")
         testFramework(TestFrameworkType.Platform)
         testBundledPlugin("PythonCore")
+        pluginVerifier()
     }
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.opentest4j:opentest4j:1.3.0")
 }
 
-java {
-    sourceCompatibility = JavaVersion.VERSION_25
-    targetCompatibility = JavaVersion.VERSION_25
-}
-
+// The 2026.3 platform needs Java 25 (any vendor; PyCharm's bundled JBR works too).
 kotlin {
+    jvmToolchain(25)
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_25)
     }
@@ -45,8 +50,25 @@ intellijPlatform {
     pluginConfiguration {
         version = providers.gradleProperty("pluginVersion")
         ideaVersion {
-            sinceBuild = "263"
-            untilBuild = provider { null }
+            sinceBuild = providers.gradleProperty("pluginSinceBuild")
+            untilBuild = providers.gradleProperty("pluginUntilBuild")
         }
     }
+    pluginVerification {
+        failureLevel = listOf(
+            FailureLevel.COMPATIBILITY_PROBLEMS,
+            FailureLevel.INVALID_PLUGIN,
+            FailureLevel.MISSING_DEPENDENCIES,
+        )
+        ides {
+            // both ends of the declared since/until range
+            providers.gradleProperty("verifierPycharmVersions").get().split(',').map { it.trim() }.filter { it.isNotEmpty() }
+                .forEach { create(IntelliJPlatformType.PyCharm, it) }
+        }
+    }
+}
+
+tasks.test {
+    // optional interpreter with plotly for the Plotly test (CI sets it)
+    providers.environmentVariable("QMD_TEST_PYTHON").orNull?.let { environment("QMD_TEST_PYTHON", it) }
 }

@@ -1,10 +1,9 @@
 package dev.qmd.pycharm
 
-import com.intellij.execution.configurations.PathEnvironmentVariableUtil
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
-import com.intellij.openapi.application.runReadAction
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.module.ModuleUtilCore
 import com.intellij.openapi.project.Project
@@ -103,7 +102,7 @@ object QmdInterpreter {
     /** The Python SDK of the file's module, else the project SDK, else `python` from PATH. */
     fun resolve(project: Project, file: VirtualFile): String? {
         System.getProperty("qmd.python")?.let(::File)?.takeIf { it.isFile }?.let { return it.absolutePath }
-        val sdk: Sdk? = runReadAction {
+        val sdk: Sdk? = runReadActionBlocking {
             val module = ModuleUtilCore.findModuleForFile(file, project)
             module?.let { ModuleRootManager.getInstance(it).sdk } ?: ProjectRootManager.getInstance(project).projectSdk
         }
@@ -113,7 +112,7 @@ object QmdInterpreter {
         }
         val names = if (SystemInfo.isWindows) listOf("python.exe", "py.exe") else listOf("python3", "python")
         for (name in names) {
-            val found = PathEnvironmentVariableUtil.findAllExeFilesInPath(name)
+            val found = QmdUtil.findOnPath(name)
                 .firstOrNull { !it.path.contains("WindowsApps", ignoreCase = true) }
             if (found != null) return found.absolutePath
         }

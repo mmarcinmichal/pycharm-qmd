@@ -2,6 +2,7 @@ package dev.qmd.pycharm
 
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.vfs.VirtualFile
+import java.io.File
 
 object QmdUtil {
     fun isQmd(file: VirtualFile?): Boolean = file != null && file.extension.equals("qmd", ignoreCase = true)
@@ -12,6 +13,15 @@ object QmdUtil {
         val indent = lines.filter { it.isNotBlank() }.minOfOrNull { l -> l.length - l.trimStart().length } ?: 0
         if (indent == 0) return text
         return lines.joinToString("\n") { if (it.length >= indent) it.substring(indent) else it.trimStart() }
+    }
+
+    /** All files called [name] in the PATH directories, in PATH order. */
+    fun findOnPath(name: String): List<File> {
+        val path = System.getenv("PATH") ?: System.getenv("Path") ?: return emptyList()
+        return path.split(File.pathSeparatorChar)
+            .filter { it.isNotBlank() }
+            .map { File(it.trim().removeSurrounding("\""), name) }
+            .filter { it.isFile }
     }
 }
 
