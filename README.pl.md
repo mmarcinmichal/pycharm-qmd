@@ -1,3 +1,7 @@
+<p align="center">
+  <img alt="QMD Editor" src="assets/logo-light.svg" width="360">
+</p>
+
 # QMD Editor – wtyczka do PyCharma
 
 [![Build](https://github.com/mmarcinmichal/pycharm-qmd/actions/workflows/build.yml/badge.svg)](https://github.com/mmarcinmichal/pycharm-qmd/actions/workflows/build.yml)
