@@ -77,6 +77,10 @@ class QmdClearOutputsAction : QmdAction() {
     override fun perform(project: Project, editor: Editor, file: VirtualFile) = QmdCommands.clearOutputs(editor)
 }
 
+class QmdEvaluateInlineAction : QmdAction() {
+    override fun perform(project: Project, editor: Editor, file: VirtualFile) = QmdCommands.evaluateInline(project, editor)
+}
+
 class QuartoRenderAction : QmdAction() {
     override fun perform(project: Project, editor: Editor, file: VirtualFile) = QuartoCommands.render(project, file)
 }

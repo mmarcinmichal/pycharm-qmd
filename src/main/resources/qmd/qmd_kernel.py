@@ -467,6 +467,23 @@ def _run(req):
         _state["current"] = None
 
 
+def _inline_error(e):
+    return "".join(traceback.format_exception_only(type(e), e)).strip()
+
+
+def _evaluate(req):
+    """Inline `{python} expr` expressions: evaluated in the session namespace, results as Quarto would insert them."""
+    qd = _qmd_display()
+    results = []
+    for expr in req.get("expressions") or []:
+        try:
+            value = eval(compile(expr.strip(), "<inline>", "eval"), _ns)
+            results.append({"ok": True, "text": qd.inline_text(value)})
+        except BaseException as e:  # noqa - report, never kill the kernel
+            results.append({"ok": False, "text": _inline_error(e)})
+    _send({"type": "evaluated", "id": req["id"], "results": results})
+
+
 def _start_reader():
     if not _state.get("reader_started"):
         _state["reader_started"] = True
@@ -689,6 +706,36 @@ class _JupyterEngine:
             out.append(line)
         return "\n".join(out)
 
+    def evaluate(self, req):
+        """Inline expressions via Jupyter user_expressions (no execution count, no history)."""
+        import queue as _q
+        exprs = req.get("expressions") or []
+        user_expressions = {str(i): "__qmd_inline__((%s))" % e.strip() for i, e in enumerate(exprs)}
+        results = [{"ok": False, "text": "no reply from kernel"} for _ in exprs]
+        try:
+            mid = self.kc.execute("", silent=True, store_history=False, user_expressions=user_expressions)
+            deadline = time.time() + 60
+            while time.time() < deadline:
+                try:
+                    reply = self.kc.get_shell_msg(timeout=0.5)
+                except _q.Empty:
+                    if not self.km.is_alive():
+                        break
+                    continue
+                if reply.get("parent_header", {}).get("msg_id") != mid:
+                    continue
+                values = reply["content"].get("user_expressions") or {}
+                for i in range(len(exprs)):
+                    v = values.get(str(i)) or {}
+                    if v.get("status") == "ok":
+                        results[i] = {"ok": True, "text": (v.get("data") or {}).get("text/plain", "")}
+                    else:
+                        results[i] = {"ok": False, "text": "%s: %s" % (v.get("ename", "Error"), v.get("evalue", ""))}
+                break
+        except Exception as e:  # noqa
+            results = [{"ok": False, "text": _inline_error(e)} for _ in exprs]
+        _send({"type": "evaluated", "id": req["id"], "results": results})
+
     def _display(self, cid, content):
         data = content.get("data", {}) or {}
         meta = content.get("metadata", {}) or {}
@@ -757,6 +804,8 @@ def _jupyter_main(cwd):
             if msg.get("type") == "execute":
                 if engine.run(msg) is False:
                     break
+            elif msg.get("type") == "evaluate":
+                engine.evaluate(msg)
     except BaseException:
         _kernel_log("qmd jupyter bridge crashed:\n" + traceback.format_exc())
         raise
@@ -821,6 +870,8 @@ def main():
                 break
             if msg.get("type") == "execute":
                 _run(msg)
+            elif msg.get("type") == "evaluate":
+                _evaluate(msg)
         except KeyboardInterrupt:
             continue
         except BaseException as e:  # noqa

@@ -314,6 +314,99 @@ class QmdPluginTest : BasePlatformTestCase() {
         assertEquals(1, out.segments(htmlAsComponent = false).size)
     }
 
+    // ------------------------------------------------------------------ inline expressions
+
+    private val inlineDoc = """
+        ---
+        title: "`{python} not_in_front_matter`"
+        ---
+
+        ```{python}
+        #| echo: false
+        miasto = "Warszawa"
+        wynik = 42
+        ```
+
+        Obliczony wynik dla miasta **`{python} miasto`** to `{python} wynik`.
+        Brutto: `{python} round(wynik * 1.23, 2)`, błąd: `{python} nie_ma`.
+
+        ````markdown
+        Example only: `{python} not_evaluated`
+        ````
+    """.trimIndent()
+
+    fun testInlineExpressionParser() {
+        val exprs = QmdChunkParser.inlineExpressions(inlineDoc)
+        assertEquals(listOf("miasto", "wynik", "round(wynik * 1.23, 2)", "nie_ma"), exprs.map { it.expression })
+        val first = exprs[0]
+        assertEquals("`{python} miasto`", inlineDoc.substring(first.start, first.end))
+        assertTrue(QmdChunkParser.inlineExpressions("plain `code` and ```{python}``` and `{r} x`").isEmpty())
+    }
+
+    fun testInlineValuesJupyter() = inlineScenario("jupyter")
+
+    fun testInlineValuesBuiltin() = inlineScenario("builtin")
+
+    private fun inlineScenario(engine: String) {
+        System.setProperty("qmd.engine", engine)
+        try {
+            myFixture.configureByText("inline.qmd", inlineDoc)
+            val editor = myFixture.editor
+            val doc = editor.document
+            QmdCommands.runAll(project, editor)
+            waitForOutputs(doc)
+            val deadline = System.currentTimeMillis() + 30_000
+            while (QmdInlineValues.values(doc).size < 4 && System.currentTimeMillis() < deadline) {
+                PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+                Thread.sleep(50)
+            }
+            val values = QmdInlineValues.values(doc)
+            assertEquals(engine, listOf("miasto", "wynik", "round(wynik * 1.23, 2)", "nie_ma"), values.map { it.first })
+            assertEquals(listOf("Warszawa", "42", "51.66"), values.take(3).map { it.second.text })
+            assertTrue(values.take(3).all { it.second.ok })
+            assertFalse(values[3].second.ok)
+            assertTrue(values[3].second.text, values[3].second.text.contains("NameError"))
+
+            // inline inlays are in the editor, right after each expression
+            val inlays = editor.inlayModel.getInlineElementsInRange(0, doc.textLength)
+                .filter { it.renderer is QmdInlineValueRenderer }
+            assertEquals(4, inlays.size)
+            val firstEnd = inlineDoc.indexOf("`{python} miasto`") + "`{python} miasto`".length
+            assertEquals(firstEnd, inlays.minOf { it.offset })
+            if (engine == "builtin") renderInlineToPng(editor, inlays, "build/qmd-render-inline.png")
+
+            // editing an expression drops its stale value, the others stay
+            com.intellij.openapi.command.WriteCommandAction.runWriteCommandAction(project) {
+                val at = doc.text.indexOf("{python} wynik`") + "{python} wynik".length
+                doc.insertString(at, " + 1")
+            }
+            assertEquals(listOf("miasto", "round(wynik * 1.23, 2)", "nie_ma"), QmdInlineValues.values(doc).map { it.first })
+
+            // a restart clears every value (the session lost its variables)
+            QmdCommands.restart(project, myFixture.file.virtualFile)
+            assertTrue(QmdInlineValues.values(doc).isEmpty())
+        } finally {
+            System.clearProperty("qmd.engine")
+        }
+    }
+
+    private fun renderInlineToPng(editor: com.intellij.openapi.editor.Editor, inlays: List<com.intellij.openapi.editor.Inlay<*>>, path: String) {
+        val gap = 12
+        val w = inlays.sumOf { it.widthInPixels + gap }
+        val h = editor.lineHeight + 8
+        val img = java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB)
+        val g = img.createGraphics()
+        g.color = editor.colorsScheme.defaultBackground
+        g.fillRect(0, 0, w, h)
+        var x = 0
+        for (inlay in inlays.sortedBy { it.offset }) {
+            inlay.renderer.paint(inlay, g as java.awt.Graphics, java.awt.Rectangle(x, 4, inlay.widthInPixels, editor.lineHeight), com.intellij.openapi.editor.markup.TextAttributes())
+            x += inlay.widthInPixels + gap
+        }
+        g.dispose()
+        javax.imageio.ImageIO.write(img, "png", java.io.File(System.getProperty("user.dir"), path))
+    }
+
     // ------------------------------------------------------------------ v0.4: Quarto render / preview
 
     fun testQuartoOutputParser() {

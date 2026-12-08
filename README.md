@@ -1,4 +1,4 @@
-# Quarto QMD Runner – wtyczka do PyCharma
+# QMD Editor – wtyczka do PyCharma
 
 [![Build](https://github.com/mmarcinmichal/pycharm-qmd/actions/workflows/build.yml/badge.svg)](https://github.com/mmarcinmichal/pycharm-qmd/actions/workflows/build.yml)
 
@@ -35,6 +35,18 @@ a wynik pojawia się bezpośrednio pod nią w edytorze.
   a PDF i DOCX w aplikacji systemowej. Oba pokazują log w oknie Run z przyciskiem Stop. `QUARTO_PYTHON` wskazuje
   ten sam interpreter, w którym działają komórki. Quarto CLI jest szukane w PATH, `QUARTO_PATH` i typowych
   katalogach instalacji (także w tym dołączonym do RStudio i Positron).
+- **Wyrażenia inline w tekście**, z tą samą składnią co w Quarto, więc `quarto render` wstawi te same wartości:
+
+  ```markdown
+  Obliczony wynik dla miasta **`{python} miasto`** to `{python} wynik`.
+  Brutto: `{python} round(wynik * 1.23, 2)`.
+  ```
+
+  Po uruchomieniu komórek każde wyrażenie jest obliczane w tej samej sesji Pythona, a wynik pojawia się tuż za nim
+  jako szara etykieta `⇒ Warszawa`. Błąd jest pokazywany na czerwono. Edycja wyrażenia chowa jego nieaktualną
+  wartość, a ponowne obliczenie bez uruchamiania komórek daje akcja *Evaluate Inline Expressions*. Wyrażenie musi być
+  w backtickach: zapis `**{python} miasto**` bez nich Quarto traktuje jak zwykły tekst. Obiekty `Markdown(...)`
+  wstawiają swój Markdown, a pozostałe wartości są wstawiane jako `str()`.
 - Działają `display()`, `input()` (okno dialogowe), `!polecenie`, `%pip install …`, `%matplotlib` (ignorowane, wykresy są zawsze inline),
   `%cd`, `%time` oraz paski postępu ze znakiem `\r`.
 - Pasek nad edytorem: Run All, Run Above, Interrupt, Restart, Restart & Run All, Clear Outputs oraz stan sesji.
@@ -54,6 +66,26 @@ a wynik pojawia się bezpośrednio pod nią w edytorze.
 
 Skróty mają pierwszeństwo tylko w plikach `.qmd`. Gdy kursor jest poza komórką, Ctrl+Enter i Ctrl+Shift+Enter
 działają normalnie. Wszystkie akcje są też w menu kontekstowym edytora i w Tools → **Quarto**.
+
+## Wymagania
+
+Do **używania** wtyczki potrzebne są:
+
+| Co                         | Wymagane?    | Do czego                                                      |
+|----------------------------|--------------|---------------------------------------------------------------|
+| PyCharm 2026.3.x           | tak          | zob. [Kompatybilność](#kompatybilność)                         |
+| Python 3.8+                | tak          | interpreter projektu (Settings → Python Interpreter), w nim działają komórki |
+| `ipykernel`, `jupyter_client` | opcjonalnie | silnik Jupyter (pełne IPython). Bez nich działa silnik wbudowany |
+| `matplotlib`, `pandas`, `plotly` | opcjonalnie | wykresy, tabele i interaktywne wykresy. Tylko jeśli używasz ich w dokumencie |
+| [Quarto CLI](https://quarto.org/docs/get-started/) 1.4+ | opcjonalnie | Render/Preview. Wtyczka szuka go w PATH, w `QUARTO_PATH` i w domyślnych katalogach instalacji |
+
+Pakiety Pythona instaluje się w interpreterze projektu, np. `pip install ipykernel jupyter_client matplotlib pandas plotly`.
+Ścieżki do Quarto czy interpretera **nie są** częścią builda ani repozytorium: to ustawienia maszyny użytkownika.
+Python i Quarto można wskazać ręcznie opcjami `-Dqmd.python=…` i `-Dqmd.quarto=…` w
+*Help → Edit Custom VM Options*.
+
+Do **budowania** wtyczki wystarczy Java 17+ do uruchomienia Gradle (zob. [Budowanie](#budowanie-i-rozwój)).
+Zależności Pythona dla testów są spisane w `requirements-test.txt`.
 
 ## Instalacja
 
@@ -85,8 +117,8 @@ Wystarczy Git i dowolna Java 17+ do uruchomienia Gradle. Build sam pobiera PyCha
 ./gradlew runIde        # PyCharm w piaskownicy z załadowaną wtyczką
 ```
 
-Testy kernela wymagają Pythona 3 z `ipykernel jupyter_client pandas matplotlib` w PATH. Test Plotly uruchamia się
-tylko wtedy, gdy zmienna `QMD_TEST_PYTHON` wskazuje interpreter z zainstalowanym `plotly`.
+Testy kernela wymagają Pythona 3 w PATH z pakietami z `requirements-test.txt` (`pip install -r requirements-test.txt`).
+Test Plotly uruchamia się tylko wtedy, gdy zmienna `QMD_TEST_PYTHON` wskazuje interpreter z zainstalowanym `plotly`.
 
 **Opcjonalne ustawienia lokalne** trzymaj w `~/.gradle/gradle.properties` (nigdy w repozytorium):
 
@@ -110,6 +142,7 @@ src/main/kotlin/dev/qmd/pycharm/
   QmdOutputs.kt         model wyników, renderer inlayów (tekst, obrazy, tabele), segmenty, menedżer wyników
   QmdHtmlOutput.kt      HTML/Plotly w osadzonej przeglądarce JCEF, „Open in browser”
   QmdQuarto.kt          Quarto Render / Preview, wyszukiwanie Quarto CLI
+  QmdInline.kt          wartości wyrażeń inline `{python} expr` w tekście
   QmdCommands.kt        Run chunk/all/above/below/selection, interrupt, restart, clear
   QmdIdeIntegration.kt  ikony w marginesie, język dla {python}, ActionPromoter, pasek, myszka
   QmdActions.kt         akcje IDE

@@ -191,6 +191,7 @@ class QmdEditorListener : EditorFactoryListener {
         editor.addEditorMouseListener(MouseHandler)
         editor.addEditorMouseMotionListener(MouseHandler)
         QmdOutputManager.restore(editor)
+        QmdInlineValues.restore(editor)
     }
 
     private object MouseHandler : EditorMouseListener, EditorMouseMotionListener {

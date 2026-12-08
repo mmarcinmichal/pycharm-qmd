@@ -59,6 +59,9 @@ data class QmdChunk(
     }
 }
 
+/** An inline expression; [start]..[end] covers the whole code span including the backticks. */
+data class QmdInlineExpr(val start: Int, val end: Int, val expression: String)
+
 object QmdChunkParser {
     /** CommonMark: a fence may be indented by at most 3 spaces (4+ is an indented code block). */
     private val FENCE = Regex("""^( {0,3})(`{3,}|~{3,})(.*)$""")
@@ -66,7 +69,8 @@ object QmdChunkParser {
 
     fun parse(document: Document): List<QmdChunk> = parse(document.charsSequence)
 
-    fun parse(text: CharSequence): List<QmdChunk> {
+    /** @param nonProse receives the offset ranges of the front matter and of every fenced block (executable or not). */
+    fun parse(text: CharSequence, nonProse: MutableList<IntRange>? = null): List<QmdChunk> {
         val lineStarts = ArrayList<Int>()
         lineStarts.add(0)
         for (i in text.indices) if (text[i] == '\n') lineStarts.add(i + 1)
@@ -79,10 +83,11 @@ object QmdChunkParser {
 
         val chunks = ArrayList<QmdChunk>()
         var line = 0
-        var inFrontMatter = lineCount > 0 && lineText(0).trim() == "---"
-        if (inFrontMatter) {
+        val hasFrontMatter = lineCount > 0 && lineText(0).trim() == "---"
+        if (hasFrontMatter) {
             line = 1
             while (line < lineCount && lineText(line).trim() != "---" && lineText(line).trim() != "...") line++
+            nonProse?.add(0..lineEnd(line.coerceAtMost(lineCount - 1)))
             line++
         }
         while (line < lineCount) {
@@ -100,6 +105,7 @@ object QmdChunkParser {
                 close++
             }
             val closed = close < lineCount
+            nonProse?.add(lineStarts[line]..lineEnd(if (closed) close else lineCount - 1))
             val exec = EXEC_INFO.matchEntire(info)
             if (exec != null) {
                 val codeLines = (line + 1 until (if (closed) close else lineCount)).map { lineText(it) }
@@ -122,6 +128,19 @@ object QmdChunkParser {
         }
         return chunks
     }
+
+    /** `` `{python} expr` `` in the prose (not inside code blocks or the front matter). */
+    fun inlineExpressions(text: CharSequence): List<QmdInlineExpr> {
+        val nonProse = ArrayList<IntRange>()
+        parse(text, nonProse)
+        return INLINE.findAll(text)
+            .filter { m -> nonProse.none { m.range.first in it } }
+            .map { m -> QmdInlineExpr(m.range.first, m.range.last + 1, m.groupValues[1].trim()) }
+            .filter { it.expression.isNotEmpty() }
+            .toList()
+    }
+
+    private val INLINE = Regex("""(?<!`)`\{python\}[ \t]+([^`\n]+)`(?!`)""")
 
     fun chunkAtLine(document: Document, line: Int): QmdChunk? =
         parse(document).firstOrNull { line in it.startLine..it.endLine }

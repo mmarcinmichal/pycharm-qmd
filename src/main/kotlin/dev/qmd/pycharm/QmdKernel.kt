@@ -32,6 +32,9 @@ interface QmdExecutionListener {
     fun done(status: String, durationMs: Long) {}
 }
 
+/** Result of one inline expression: the text Quarto would insert, or an error message. */
+data class InlineResult(val ok: Boolean, val text: String)
+
 /** A running `qmd_kernel.py` process with a persistent Python namespace. */
 class QmdKernel(
     val python: String,
@@ -57,6 +60,7 @@ class QmdKernel(
     private val process: Process
     private val stdin: BufferedWriter
     private val listeners = ConcurrentHashMap<String, QmdExecutionListener>()
+    private val evaluations = ConcurrentHashMap<String, (List<InlineResult>) -> Unit>()
     private val pending = ConcurrentLinkedDeque<String>()
     private val finished = ConcurrentLinkedDeque<String>()
     private val ids = AtomicLong()
@@ -117,6 +121,21 @@ class QmdKernel(
             if (batch != null) addProperty("batch", batch)
         }
         send(msg)
+    }
+
+    /**
+     * Evaluates inline `{python} expr` expressions in the session namespace. The request is queued behind running
+     * chunks, so the values reflect their results. [callback] runs on a reader thread.
+     */
+    fun evaluate(expressions: List<String>, callback: (List<InlineResult>) -> Unit) {
+        if (!isAlive || expressions.isEmpty()) return
+        val id = "v" + ids.incrementAndGet()
+        evaluations[id] = callback
+        send(JsonObject().apply {
+            addProperty("type", "evaluate")
+            addProperty("id", id)
+            add("expressions", com.google.gson.JsonArray().apply { expressions.forEach { add(it) } })
+        })
     }
 
     fun interrupt() {
@@ -261,6 +280,13 @@ class QmdKernel(
             }
             "error" -> listener?.error(obj.str("traceback") ?: (obj.str("ename") ?: "Error"))
             "clear" -> listener?.clear()
+            "evaluated" -> {
+                val results = obj.getAsJsonArray("results")?.map {
+                    val r = it.asJsonObject
+                    InlineResult(r.get("ok")?.asBoolean == true, r.get("text")?.asString ?: "")
+                } ?: emptyList()
+                id?.let { evaluations.remove(it) }?.invoke(results)
+            }
             "done" -> {
                 if (id != null) {
                     pending.remove(id)

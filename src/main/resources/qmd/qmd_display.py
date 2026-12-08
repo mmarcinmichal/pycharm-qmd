@@ -221,6 +221,32 @@ def install_builtin_plotly(display_plotly):
     on_import("plotly.io", configure)
 
 
+# ---------------------------------------------------------------- inline expressions (`{python} expr`)
+def inline_text(value):
+    """Text that Quarto puts into the document for an inline expression: str(), or Markdown for display objects."""
+    md = getattr(value, "_repr_markdown_", None)
+    if callable(md) and not isinstance(value, type):
+        try:
+            text = md()
+            if isinstance(text, tuple):
+                text = text[0]
+            if text is not None:
+                return str(text)
+        except Exception:  # noqa
+            pass
+    return str(value)
+
+
+class InlineText(object):
+    """Its repr() is the inline text, so IPython's text/plain of a user expression is exactly that text."""
+
+    def __init__(self, value):
+        self.text = inline_text(value)
+
+    def __repr__(self):
+        return self.text
+
+
 # ---------------------------------------------------------------- IPython (Jupyter engine)
 def install_ipython():
     """Called inside the Jupyter kernel: adds the table mimetype and makes plotly emit its JSON mimetype."""
@@ -229,6 +255,8 @@ def install_ipython():
     from traitlets import ObjectName, Unicode
 
     ip = get_ipython()
+    ip.user_ns_hidden["__qmd_inline__"] = InlineText
+    ip.user_ns["__qmd_inline__"] = InlineText
 
     class QmdTableFormatter(BaseFormatter):
         format_type = Unicode(TABLE_MIME)

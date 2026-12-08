@@ -1,6 +1,7 @@
 <idea-plugin>
-    <id>io.github.mmarcinmichal.qmd</id>
-    <name>Quarto QMD Runner</name>
+    <!-- id and name are set from gradle.properties (pluginGroup, pluginName) at build time -->
+    <id>io.github.mmironczuk.qmd</id>
+    <name>QMD Editor</name>
     <vendor url="https://github.com/mmarcinmichal/pycharm-qmd">pycharm-qmd</vendor>
     <description><![CDATA[
     Run Python code chunks of <b>Quarto (.qmd)</b> documents directly in the editor, RStudio style.
@@ -12,6 +13,7 @@
       <li>Run All, Run Above, Run Selection/Line, Interrupt, Restart, Clear Outputs</li>
       <li>RStudio shortcuts: Ctrl+Shift+Enter (chunk), Ctrl+Enter (line/selection), Ctrl+Alt+R (all), Ctrl+Alt+P (above)</li>
       <li>pandas DataFrames as native tables, interactive Plotly figures and HTML outputs inline</li>
+      <li>inline expressions in the text (<code>`{python} round(x, 2)`</code>) with their values shown right after them</li>
       <li>Quarto Render and live Quarto Preview (Ctrl+Shift+K) inside the IDE</li>
       <li>Python syntax highlighting and code insight inside <code>{python}</code> fences</li>
     </ul>
@@ -69,6 +71,8 @@
                     description="Restart the Python session of this document (clears all variables)" icon="AllIcons.Actions.Restart"/>
             <action id="Qmd.Shutdown" class="dev.qmd.pycharm.QmdShutdownKernelAction" text="Stop Python"
                     description="Stop the Python session of this document" icon="AllIcons.Actions.Suspend"/>
+            <action id="Qmd.EvaluateInline" class="dev.qmd.pycharm.QmdEvaluateInlineAction" text="Evaluate Inline Expressions"
+                    description="Evaluate the inline `{python} expr` expressions of the text in the running Python session"/>
             <separator/>
             <action id="Qmd.QuartoPreview" class="dev.qmd.pycharm.QuartoPreviewAction" text="Quarto Preview"
                     description="Run quarto preview and show the live-reloading result in the IDE" icon="AllIcons.Actions.Preview">

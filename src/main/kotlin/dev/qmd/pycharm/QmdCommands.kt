@@ -74,6 +74,7 @@ object QmdCommands {
         val anchorStart = chunk?.startOffset ?: doc.getLineStartOffset(startLine)
         val anchorEnd = chunk?.endOffset ?: doc.getLineEndOffset(endLine)
         submit(kernel, editor, file, code, startLine, anchorStart, anchorEnd, "lines ${startLine + 1}–${endLine + 1}")
+        QmdInlineValues.refresh(editor.document, kernel, project.service<QmdKernelService>())
     }
 
     fun runChunks(project: Project, editor: Editor, chunks: List<QmdChunk>, respectEval: Boolean) {
@@ -93,6 +94,27 @@ object QmdCommands {
         for (c in runnable) {
             submit(kernel, editor, file, c.code, c.codeStartLine, c.startOffset, c.endOffset, c.label, batch)
         }
+        // inline `{python} expr` values, evaluated after the chunks above
+        QmdInlineValues.refresh(editor.document, kernel, project.service<QmdKernelService>())
+    }
+
+    /** Re-evaluates the inline `{python} expr` expressions in the running session. */
+    fun evaluateInline(project: Project, editor: Editor) {
+        val file = fileOf(editor) ?: return
+        val kernel = project.service<QmdKernelService>().kernelFor(file)
+        if (kernel == null) {
+            notify(project, "Run the chunks first: inline expressions use the variables of the Python session.", NotificationType.INFORMATION)
+            return
+        }
+        if (QmdChunkParser.inlineExpressions(editor.document.charsSequence).isEmpty()) {
+            notify(project, "No inline expressions found. Use `{python} expression` in the text.", NotificationType.INFORMATION)
+            return
+        }
+        QmdInlineValues.refresh(editor.document, kernel, project.service<QmdKernelService>())
+    }
+
+    private fun clearInline(file: VirtualFile) {
+        FileDocumentManager.getInstance().getCachedDocument(file)?.let { QmdInlineValues.clear(it) }
     }
 
     fun clearOutputs(editor: Editor) = QmdOutputManager.clearAll(editor.document)
@@ -105,6 +127,7 @@ object QmdCommands {
     fun interrupt(project: Project, file: VirtualFile) = project.service<QmdKernelService>().interrupt(file)
 
     fun restart(project: Project, file: VirtualFile) {
+        clearInline(file) // a fresh session has none of the old variables
         try {
             project.service<QmdKernelService>().restart(file)
         } catch (e: QmdKernelException) {
@@ -112,7 +135,10 @@ object QmdCommands {
         }
     }
 
-    fun shutdown(project: Project, file: VirtualFile) = project.service<QmdKernelService>().shutdown(file)
+    fun shutdown(project: Project, file: VirtualFile) {
+        clearInline(file)
+        project.service<QmdKernelService>().shutdown(file)
+    }
 
     // ------------------------------------------------------------------------------------------------
 

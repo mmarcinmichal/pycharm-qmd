@@ -90,3 +90,14 @@ px.bar(df, x="city", y="density", title="Population density", height=350)
 
 **Quarto Preview** (Ctrl+Shift+K) opens a live-reloading preview tab; **Render** in the toolbar runs
 `quarto render` and opens the result. Both need the [Quarto CLI](https://quarto.org/docs/get-started/).
+
+## Inline expressions
+
+```{python}
+#| echo: false
+miasto = "Warszawa"
+wynik = 42
+```
+
+Obliczony wynik dla miasta **`{python} miasto`** to `{python} wynik`.
+Obliczenia w locie: `{python} round(wynik * 1.23, 2)`.
