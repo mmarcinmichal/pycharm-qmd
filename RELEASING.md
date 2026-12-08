@@ -24,15 +24,18 @@ modified. The Marketplace adds its own signature on top.
 ### 1. Create a private key and a certificate
 
 Do this **outside the repository** (the `.gitignore` also blocks `*.pem`, `*.crt`, `*.key`). OpenSSL ships with Git
-for Windows. In PowerShell:
+for Windows but is not on the PowerShell `PATH`, so create an alias first. In PowerShell:
 
 ```powershell
+Set-Alias openssl "C:\Program Files\Git\usr\bin\openssl.exe"   # OpenSSL bundled with Git for Windows
 mkdir $HOME\qmd-signing; cd $HOME\qmd-signing
 # asks for a password that protects the key: keep it in your password manager
 openssl genpkey -aes-256-cbc -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out private_encrypted.pem
-# the certificate (asks for the key password); put your name in CN
+# the certificate (asks for the key password); put your name in CN, preferably without diacritics
 openssl req -new -x509 -days 365 -key private_encrypted.pem -subj "/CN=<Your name>" -out chain.crt
 ```
+
+On Linux / macOS `openssl` is usually installed already; skip the alias.
 
 Back up `private_encrypted.pem`, `chain.crt` and the password (e.g. in a password manager). Never commit them and
 never send them to anyone. The certificate is valid for 365 days: renew it before it expires (repeat the
