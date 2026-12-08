@@ -1,0 +1,89 @@
+<idea-plugin>
+    <id>dev.qmd.pycharm</id>
+    <name>Quarto QMD Runner</name>
+    <vendor>qmd-runner</vendor>
+    <description><![CDATA[
+    Run Python code chunks of <b>Quarto (.qmd)</b> documents directly in the editor, RStudio style.
+    <ul>
+      <li>&#9654; gutter icon on every <code>```{python}</code> chunk, outputs rendered inline below the chunk</li>
+      <li>persistent Python session per document using the project interpreter (venv / conda / system)</li>
+      <li>stdout / stderr, value of the last expression, tracebacks with real .qmd line numbers</li>
+      <li>matplotlib figures rendered inline, <code>display()</code>, <code>input()</code>, <code>!shell</code> and <code>%pip</code></li>
+      <li>Run All, Run Above, Run Selection/Line, Interrupt, Restart, Clear Outputs</li>
+      <li>RStudio shortcuts: Ctrl+Shift+Enter (chunk), Ctrl+Enter (line/selection), Ctrl+Alt+R (all), Ctrl+Alt+P (above)</li>
+      <li>pandas DataFrames as native tables, interactive Plotly figures and HTML outputs inline</li>
+      <li>Quarto Render and live Quarto Preview (Ctrl+Shift+K) inside the IDE</li>
+      <li>Python syntax highlighting and code insight inside <code>{python}</code> fences</li>
+    </ul>
+    ]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+    <depends>org.intellij.plugins.markdown</depends>
+    <depends>com.intellij.modules.jcef</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <!-- .qmd is Markdown with executable chunks: reuse the Markdown editor, preview and structure view -->
+        <fileType name="Markdown" extensions="qmd"/>
+
+        <codeInsight.lineMarkerProvider language="Markdown" implementationClass="dev.qmd.pycharm.QmdRunLineMarkerProvider"/>
+        <editorNotificationProvider implementation="dev.qmd.pycharm.QmdToolbarProvider"/>
+        <editorFactoryListener implementation="dev.qmd.pycharm.QmdEditorListener"/>
+        <actionPromoter implementation="dev.qmd.pycharm.QmdActionPromoter"/>
+        <notificationGroup id="Quarto QMD Runner" displayType="BALLOON"/>
+    </extensions>
+
+    <extensions defaultExtensionNs="org.intellij.markdown">
+        <fenceLanguageProvider implementation="dev.qmd.pycharm.QuartoFenceLanguageProvider" order="first"/>
+    </extensions>
+
+    <actions>
+        <group id="Qmd.Group" text="Quarto" popup="true" icon="AllIcons.Actions.Execute">
+            <action id="Qmd.RunChunk" class="dev.qmd.pycharm.QmdRunChunkAction" text="Run Chunk"
+                    description="Run the Python chunk under the caret" icon="AllIcons.Actions.Execute">
+                <keyboard-shortcut keymap="$default" first-keystroke="ctrl shift ENTER"/>
+                <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="meta shift ENTER" replace-all="true"/>
+            </action>
+            <action id="Qmd.RunSelection" class="dev.qmd.pycharm.QmdRunSelectionAction" text="Run Selection / Current Line"
+                    description="Run the selected code or the current line">
+                <keyboard-shortcut keymap="$default" first-keystroke="ctrl ENTER"/>
+                <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="meta ENTER" replace-all="true"/>
+            </action>
+            <action id="Qmd.RunAll" class="dev.qmd.pycharm.QmdRunAllAction" text="Run All Chunks"
+                    description="Run every Python chunk of the document" icon="AllIcons.Actions.RunAll">
+                <keyboard-shortcut keymap="$default" first-keystroke="ctrl alt R"/>
+                <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="meta alt R" replace-all="true"/>
+            </action>
+            <action id="Qmd.RunAbove" class="dev.qmd.pycharm.QmdRunAboveAction" text="Run All Chunks Above"
+                    description="Run every chunk above the caret" icon="AllIcons.Actions.MoveUp">
+                <keyboard-shortcut keymap="$default" first-keystroke="ctrl alt P"/>
+                <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="meta alt P" replace-all="true"/>
+            </action>
+            <action id="Qmd.RunBelow" class="dev.qmd.pycharm.QmdRunBelowAction" text="Run Current and Following Chunks"
+                    description="Run the chunk under the caret and all chunks below it" icon="AllIcons.Actions.MoveDown"/>
+            <separator/>
+            <action id="Qmd.RestartAndRunAll" class="dev.qmd.pycharm.QmdRestartAndRunAllAction" text="Restart Python and Run All"
+                    description="Start a fresh Python session and run every chunk" icon="AllIcons.Actions.Restart"/>
+            <action id="Qmd.Interrupt" class="dev.qmd.pycharm.QmdInterruptAction" text="Interrupt Python"
+                    description="Raise KeyboardInterrupt in the running chunk" icon="AllIcons.Actions.Suspend"/>
+            <action id="Qmd.Restart" class="dev.qmd.pycharm.QmdRestartKernelAction" text="Restart Python"
+                    description="Restart the Python session of this document (clears all variables)" icon="AllIcons.Actions.Restart"/>
+            <action id="Qmd.Shutdown" class="dev.qmd.pycharm.QmdShutdownKernelAction" text="Stop Python"
+                    description="Stop the Python session of this document" icon="AllIcons.Actions.Suspend"/>
+            <separator/>
+            <action id="Qmd.QuartoPreview" class="dev.qmd.pycharm.QuartoPreviewAction" text="Quarto Preview"
+                    description="Run quarto preview and show the live-reloading result in the IDE" icon="AllIcons.Actions.Preview">
+                <keyboard-shortcut keymap="$default" first-keystroke="ctrl shift K"/>
+                <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="meta shift K" replace-all="true"/>
+            </action>
+            <action id="Qmd.QuartoRender" class="dev.qmd.pycharm.QuartoRenderAction" text="Quarto Render"
+                    description="Run quarto render and open the produced document" icon="AllIcons.Actions.Compile"/>
+            <separator/>
+            <action id="Qmd.ClearChunkOutput" class="dev.qmd.pycharm.QmdClearChunkOutputAction" text="Clear Chunk Output"
+                    description="Remove the output of the chunk under the caret"/>
+            <action id="Qmd.ClearOutputs" class="dev.qmd.pycharm.QmdClearOutputsAction" text="Clear All Outputs"
+                    description="Remove all chunk outputs from the editor" icon="AllIcons.Actions.GC"/>
+            <add-to-group group-id="EditorPopupMenu" anchor="first"/>
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+        </group>
+    </actions>
+</idea-plugin>

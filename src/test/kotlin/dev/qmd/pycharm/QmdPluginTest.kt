@@ -1,0 +1,360 @@
+package dev.qmd.pycharm
+
+import com.intellij.lang.injection.InjectedLanguageManager
+import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.util.ui.UIUtil
+
+class QmdPluginTest : BasePlatformTestCase() {
+
+    private val doc = """
+        ---
+        title: "Test"
+        jupyter: python3
+        ---
+
+        # Intro
+
+        ```{python}
+        #| label: setup
+        x = 20
+        print("hello", x)
+        ```
+
+        Some prose with `inline` code.
+
+        ```{r}
+        summary(cars)
+        ```
+
+        ````markdown
+        ```{python}
+        this_is_not_a_chunk()
+        ```
+        ````
+
+        ```{python}
+        #| eval: false
+        raise RuntimeError("skipped by Run All")
+        ```
+
+        ```{python}
+        y = x + 1
+        y * 2
+        ```
+
+        ```{python}
+        def boom():
+            return 1 / 0
+        boom()
+        ```
+
+        ```{python}
+        import matplotlib.pyplot as plt
+        plt.plot([1, 2, 3])
+        plt.show()
+        ```
+    """.trimIndent()
+
+    fun testFileTypeIsMarkdown() {
+        val file = myFixture.configureByText("doc.qmd", doc)
+        assertEquals("Markdown", file.fileType.name)
+    }
+
+    fun testChunkParser() {
+        val chunks = QmdChunkParser.parse(doc)
+        assertEquals(listOf("python", "r", "python", "python", "python", "python"), chunks.map { it.language })
+        assertEquals("#| label: setup\nx = 20\nprint(\"hello\", x)", chunks[0].code)
+        assertEquals(7, chunks[0].startLine)
+        assertEquals(8, chunks[0].codeStartLine)
+        assertTrue(chunks[2].evalDisabled)
+        assertTrue(QmdChunkParser.parse("```{python}\n#| eval: no\n1\n```").single().evalDisabled)
+        assertTrue(QmdChunkParser.parse("    ```{python}\n    1\n    ```").isEmpty()) // indented code block, not a fence
+        assertFalse(chunks[3].evalDisabled)
+        assertTrue(chunks.all { it.closed })
+    }
+
+    fun testGutterIcons() {
+        myFixture.configureByText("doc.qmd", doc)
+        val gutters = myFixture.findAllGutters()
+        val run = gutters.count { it.tooltipText?.startsWith("Run chunk") == true }
+        val above = gutters.count { it.tooltipText?.startsWith("Run all chunks above") == true }
+        val desc = gutters.map { it.tooltipText }.toString()
+        assertEquals(desc, 5, run)
+        assertEquals(desc, 5, above)
+    }
+
+    fun testNoGuttersInPlainMarkdown() {
+        myFixture.configureByText("doc.md", doc)
+        assertTrue(myFixture.findAllGutters().none { it.tooltipText?.startsWith("Run chunk") == true })
+    }
+
+    fun testPythonInjectedIntoChunks() {
+        val file = myFixture.configureByText("doc.qmd", doc)
+        val offset = doc.indexOf("y = x + 1")
+        val injected = InjectedLanguageManager.getInstance(project).findInjectedElementAt(file, offset)
+        assertNotNull("Python must be injected into {python} fences", injected)
+        assertEquals("Python", injected!!.language.id)
+    }
+
+    fun testRunAllEndToEndJupyter() = runAllScenario("jupyter")
+
+    fun testRunAllEndToEndBuiltin() = runAllScenario("builtin")
+
+    private fun runAllScenario(engine: String) {
+        System.setProperty("qmd.engine", engine)
+        try {
+            myFixture.configureByText("doc.qmd", doc)
+            val editor = myFixture.editor
+            QmdCommands.runAll(project, editor)
+            val outputs = waitForOutputs(editor.document)
+            assertEquals(engine, project.getService(QmdKernelService::class.java).kernelFor(myFixture.file.virtualFile)?.engine)
+
+            // eval:false chunk and {r} are not part of Run All -> 4 python chunks
+            assertEquals(4, outputs.size)
+            val (first, second, third, fourth) = outputs
+            assertEquals(ChunkStatus.OK, first.status)
+            assertEquals("hello 20", first.plainText().trim())
+
+            assertEquals(ChunkStatus.OK, second.status)
+            assertEquals("42", second.plainText().trim())
+
+            assertEquals(ChunkStatus.ERROR, third.status)
+            val tb = third.plainText()
+            assertTrue(tb, tb.contains("ZeroDivisionError"))
+            // traceback points at real document lines (1-based): `return 1 / 0` line
+            val zeroLine = doc.lines().indexOfFirst { it.contains("return 1 / 0") } + 1
+            assertTrue(tb, tb.contains("line $zeroLine"))
+
+            // stop on error: the chunk after the failing one is skipped
+            assertEquals(ChunkStatus.SKIPPED, fourth.status)
+
+            // running the figure chunk on its own works and keeps the session
+            val figChunk = QmdChunkParser.parse(editor.document).last()
+            QmdCommands.runChunks(project, editor, listOf(figChunk), respectEval = false)
+            val after = waitForOutputs(editor.document)
+            val fig = after.last()
+            assertEquals(ChunkStatus.OK, fig.status)
+            assertTrue("matplotlib figure expected", fig.items.any { it is OutputItem.Image })
+
+            // inlays are really in the editor
+            val inlays = editor.inlayModel.getBlockElementsInRange(0, editor.document.textLength)
+                .filter { it.renderer is QmdOutputRenderer }
+            assertEquals(4, inlays.size)
+            inlays.forEach { assertTrue(it.heightInPixels > 0) }
+            renderToPng(editor, inlays, "build/qmd-render-$engine.png")
+
+            QmdCommands.clearOutputs(editor)
+            assertEquals(0, QmdOutputManager.outputs(editor.document).size)
+        } finally {
+            System.clearProperty("qmd.engine")
+        }
+    }
+
+    private fun renderToPng(editor: com.intellij.openapi.editor.Editor, inlays: List<com.intellij.openapi.editor.Inlay<*>>, path: String) {
+        val w = inlays.maxOf { it.widthInPixels }
+        val total = inlays.sumOf { it.heightInPixels }
+        val img = java.awt.image.BufferedImage(w, total, java.awt.image.BufferedImage.TYPE_INT_RGB)
+        val g = img.createGraphics()
+        g.color = editor.colorsScheme.defaultBackground
+        g.fillRect(0, 0, w, total)
+        var y = 0
+        for (inlay in inlays) {
+            inlay.renderer.paint(inlay, g as java.awt.Graphics, java.awt.Rectangle(0, y, inlay.widthInPixels, inlay.heightInPixels), com.intellij.openapi.editor.markup.TextAttributes())
+            y += inlay.heightInPixels
+        }
+        g.dispose()
+        javax.imageio.ImageIO.write(img, "png", java.io.File(System.getProperty("user.dir"), path))
+    }
+
+    fun testRunSelectionUsesSameSession() {
+        myFixture.configureByText("doc.qmd", doc)
+        val editor = myFixture.editor
+        val chunk = QmdChunkParser.parse(editor.document)[0]
+        QmdCommands.runChunks(project, editor, listOf(chunk), respectEval = false)
+        waitForOutputs(editor.document)
+        val start = doc.indexOf("x = 20")
+        editor.selectionModel.setSelection(start, start + "x = 20".length)
+        QmdCommands.clearOutputs(editor)
+        val lineStart = doc.indexOf("print(\"hello\", x)")
+        editor.selectionModel.setSelection(lineStart, lineStart + "print(\"hello\", x)".length)
+        QmdCommands.runSelectionOrLine(project, editor)
+        val outs = waitForOutputs(editor.document)
+        assertEquals("hello 20", outs.single().plainText().trim())
+    }
+
+    private fun waitForOutputs(document: com.intellij.openapi.editor.Document): List<ChunkOutput> {
+        val deadline = System.currentTimeMillis() + 60_000
+        while (System.currentTimeMillis() < deadline) {
+            PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+            UIUtil.dispatchAllInvocationEvents()
+            val outs = QmdOutputManager.outputs(document)
+            if (outs.isNotEmpty() && outs.all { it.status != ChunkStatus.QUEUED && it.status != ChunkStatus.RUNNING }) {
+                return outs
+            }
+            Thread.sleep(50)
+        }
+        fail("Timed out; outputs: " + QmdOutputManager.outputs(document).map { it.status to it.plainText() })
+        error("unreachable")
+    }
+
+    // ------------------------------------------------------------------ v0.3: tables, Plotly, HTML
+
+    private val richDoc = """
+        ```{python}
+        import pandas as pd, numpy as np
+        df = pd.DataFrame({"id": np.arange(100), "value": np.linspace(0, 1, 100), "name": ["row %d" % i for i in range(100)]})
+        df
+        ```
+
+        ```{python}
+        df.describe().loc[["mean", "max"]]
+        ```
+
+        ```{python}
+        df.head(3).style.highlight_max(subset=["value"])
+        ```
+    """.trimIndent()
+
+    fun testPandasTablesJupyter() = tablesScenario("jupyter")
+
+    fun testPandasTablesBuiltin() = tablesScenario("builtin")
+
+    private fun tablesScenario(engine: String) {
+        System.setProperty("qmd.engine", engine)
+        try {
+            myFixture.configureByText("rich.qmd", richDoc)
+            val editor = myFixture.editor
+            QmdCommands.runAll(project, editor)
+            val outs = waitForOutputs(editor.document)
+            assertEquals(outs.map { it.status to it.plainText() }.toString(), listOf(ChunkStatus.OK, ChunkStatus.OK, ChunkStatus.OK), outs.map { it.status })
+
+            val big = outs[0].items.single() as OutputItem.Table
+            assertEquals(100, big.table.totalRows)
+            assertEquals(listOf("id", "value", "name"), big.table.columns)
+            assertEquals(listOf(true, true, false), big.table.numeric)
+            assertTrue("truncated with an ellipsis row", big.table.ellipsisRow > 0 && big.table.rows.size < 100)
+            assertEquals(listOf("99", "99", "1.000000", "row 99"), big.table.rows.last())
+            assertEquals(10, big.table.rows.size) // pandas display.min_rows
+
+            val small = outs[1].items.single() as OutputItem.Table
+            assertEquals(listOf("mean", "max"), small.table.rows.map { it[0] })
+
+            // pandas Styler has no plain table form -> HTML output (an inline browser in the IDE)
+            val styler = outs[2].items.single() as OutputItem.Html
+            assertEquals(HtmlKind.HTML, styler.kind)
+            assertTrue(styler.content.contains("<table"))
+
+            assertTrue(outs[0].plainText().startsWith("\tid\tvalue\tname"))
+            val inlays = editor.inlayModel.getBlockElementsInRange(0, editor.document.textLength)
+                .filter { it.renderer is QmdOutputRenderer }
+            renderToPng(editor, inlays, "build/qmd-render-tables-$engine.png")
+        } finally {
+            System.clearProperty("qmd.engine")
+        }
+    }
+
+    /** Needs an interpreter with plotly: QMD_TEST_PYTHON=<venv>/python (skipped otherwise). */
+    fun testPlotlyFigureBothEngines() {
+        val python = System.getenv("QMD_TEST_PYTHON")?.takeIf { java.io.File(it).isFile } ?: return
+        System.setProperty("qmd.python", python)
+        try {
+            for (engine in listOf("jupyter", "builtin")) {
+                System.setProperty("qmd.engine", engine)
+                project.getService(QmdKernelService::class.java).dispose()
+                myFixture.configureByText("plot-$engine.qmd", """
+                    ```{python}
+                    import plotly.express as px
+                    fig = px.scatter(x=[1, 2, 3], y=[3, 1, 2], title="t", height=300)
+                    fig.show()
+                    print("after show")
+                    ```
+                """.trimIndent())
+                val editor = myFixture.editor
+                QmdCommands.runAll(project, editor)
+                val out = waitForOutputs(editor.document).single()
+                assertEquals(engine + ": " + out.plainText(), ChunkStatus.OK, out.status)
+                val fig = out.items.filterIsInstance<OutputItem.Html>().single()
+                assertEquals(HtmlKind.PLOTLY, fig.kind)
+                assertTrue(engine, fig.content.contains("\"scatter\""))
+                assertTrue(engine + ": " + fig.plotlyJs, fig.plotlyJs!!.endsWith("plotly.min.js") && java.io.File(fig.plotlyJs!!).isFile)
+                assertTrue(out.items.last() is OutputItem.Text) // print after fig.show() keeps its order
+
+                val page = QmdHtmlOutput.buildPage(listOf(fig), editor, autoHeight = false, title = "t")
+                assertTrue(page.contains("Plotly.newPlot"))
+                assertTrue(page.contains(java.io.File(fig.plotlyJs!!).toURI().toString()))
+                assertTrue(page.contains("height:300px"))
+                if (engine == "builtin") {
+                    val inlays = editor.inlayModel.getBlockElementsInRange(0, editor.document.textLength)
+                        .filter { it.renderer is QmdOutputRenderer }
+                    renderToPng(editor, inlays, "build/qmd-render-plotly-fallback.png")
+                }
+            }
+        } finally {
+            System.clearProperty("qmd.python")
+            System.clearProperty("qmd.engine")
+        }
+    }
+
+    fun testSegmentsSplitAroundHtml() {
+        val out = ChunkOutput("x")
+        out.append(OutputKind.STDOUT, "a\n")
+        out.items += OutputItem.Html(HtmlKind.PLOTLY, "{}", null)
+        out.append(OutputKind.STDOUT, "b\n")
+        val segs = out.segments(htmlAsComponent = true)
+        assertEquals(3, segs.size)
+        assertTrue((segs[0] as OutputSegment.Painted).first)
+        assertTrue(segs[1] is OutputSegment.Html)
+        assertFalse((segs[2] as OutputSegment.Painted).first)
+        // html first: a header-only painted segment comes before it
+        val out2 = ChunkOutput("y").apply { items += OutputItem.Html(HtmlKind.HTML, "<b>x</b>", null) }
+        val segs2 = out2.segments(true)
+        assertEquals(listOf(true, false), segs2.map { it is OutputSegment.Painted })
+        // without JCEF everything is painted in one segment
+        assertEquals(1, out.segments(htmlAsComponent = false).size)
+    }
+
+    // ------------------------------------------------------------------ v0.4: Quarto render / preview
+
+    fun testQuartoOutputParser() {
+        assertEquals("doc.html", QuartoOutputParser.outputCreated("Output created: doc.html"))
+        assertEquals("_output/report.pdf", QuartoOutputParser.outputCreated("Output created: _output/report.pdf  "))
+        assertEquals("http://localhost:4200/", QuartoOutputParser.browseUrl("Browse at http://localhost:4200/"))
+        assertNull(QuartoOutputParser.browseUrl("Watching files for changes"))
+    }
+
+    fun testQuartoCommandLineWithFakeCli() {
+        val dir = com.intellij.openapi.util.io.FileUtil.createTempDirectory("qmd-quarto", null)
+        val fake = java.io.File(dir, if (com.intellij.openapi.util.SystemInfo.isWindows) "quarto.cmd" else "quarto")
+        if (com.intellij.openapi.util.SystemInfo.isWindows) {
+            fake.writeText("@echo off\r\necho args: %*\r\necho python: %QUARTO_PYTHON%\r\necho Output created: doc.html\r\n")
+        } else {
+            fake.writeText("#!/bin/sh\necho \"args: $*\"\necho \"python: \$QUARTO_PYTHON\"\necho 'Output created: doc.html'\n")
+            fake.setExecutable(true)
+        }
+        val qmd = java.io.File(dir, "doc.qmd").apply { writeText("# hi\n") }
+        val vf = com.intellij.openapi.vfs.LocalFileSystem.getInstance().refreshAndFindFileByIoFile(qmd)!!
+        System.setProperty("qmd.quarto", fake.absolutePath)
+        try {
+            val cmd = project.getService(QuartoService::class.java).commandLine(vf, "render", vf.name)!!
+            assertEquals(dir.canonicalPath, cmd.workDirectory.canonicalPath)
+            val expectedPython = QmdInterpreter.resolve(project, vf)
+            assertEquals(expectedPython, cmd.environment["QUARTO_PYTHON"])
+            val out = com.intellij.execution.util.ExecUtil.execAndGetOutput(cmd)
+            assertEquals(out.stderr, 0, out.exitCode)
+            assertTrue(out.stdout, out.stdout.contains("args: render doc.qmd"))
+            assertTrue(out.stdout, out.stdout.contains("python: $expectedPython"))
+            assertEquals("doc.html", out.stdoutLines.firstNotNullOfOrNull { QuartoOutputParser.outputCreated(it) })
+        } finally {
+            System.clearProperty("qmd.quarto")
+        }
+    }
+
+    override fun tearDown() {
+        try {
+            project.getService(QmdKernelService::class.java).dispose()
+        } finally {
+            super.tearDown()
+        }
+    }
+}

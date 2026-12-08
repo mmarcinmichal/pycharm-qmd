@@ -1,0 +1,92 @@
+---
+title: "Quarto QMD Runner – demo"
+format: html
+jupyter: python3
+---
+
+## Setup
+
+Click ▶ in the gutter next to a chunk (or Ctrl+Shift+Enter inside it).
+
+```{python}
+#| label: setup
+import math
+data = [math.sin(i / 5) for i in range(60)]
+print(f"{len(data)} points, max = {max(data):.3f}")
+```
+
+## Value of the last expression
+
+```{python}
+sum(data) / len(data)
+```
+
+## A figure
+
+```{python}
+#| label: fig-sine
+#| fig-cap: "A sine wave"
+import matplotlib.pyplot as plt
+plt.figure(figsize=(6, 3))
+plt.plot(data)
+plt.title("sin")
+plt.show()
+```
+
+## Errors show real .qmd line numbers
+
+```{python}
+def broken():
+    return undefined_name
+
+broken()
+```
+
+## Progress output & input()
+
+```{python}
+import time
+for i in range(5):
+    print(f"\rstep {i + 1}/5", end="", flush=True)
+    time.sleep(0.3)
+print()
+name = input("Your name: ")
+print("Hello", name)
+```
+
+## Skipped by "Run All"
+
+```{python}
+#| eval: false
+raise RuntimeError("never runs during Run All")
+```
+
+## pandas tables
+
+DataFrames are drawn as native tables (pandas `display.max_rows` / `min_rows` apply).
+
+```{python}
+import pandas as pd
+import numpy as np
+df = pd.DataFrame({
+    "city": ["Warsaw", "Kraków", "Gdańsk", "Wrocław", "Poznań"],
+    "population_k": [1863, 804, 486, 674, 546],
+    "area_km2": [517.2, 326.9, 262.0, 292.8, 261.9],
+})
+df["density"] = df.population_k * 1000 / df.area_km2
+df
+```
+
+## Interactive Plotly
+
+Needs `pip install plotly`. The figure is interactive (zoom, hover) right in the editor.
+
+```{python}
+import plotly.express as px
+px.bar(df, x="city", y="density", title="Population density", height=350)
+```
+
+## Render the document
+
+**Quarto Preview** (Ctrl+Shift+K) opens a live-reloading preview tab; **Render** in the toolbar runs
+`quarto render` and opens the result. Both need the [Quarto CLI](https://quarto.org/docs/get-started/).
