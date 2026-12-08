@@ -276,7 +276,32 @@ def install_ipython():
     on_import("pandas", register_pandas)
 
     def configure(pio):
+        # plotly's own "plotly_mimetype" renderer needs nbformat; publish the figure JSON directly instead
+        import json
+        from IPython.display import display as ipy_display
+        from plotly.basedatatypes import BaseFigure
+        from plotly.io.base_renderers import ExternalRenderer
+
+        def figure_json(fig):
+            return json.loads(pio.to_json(fig, validate=False))
+
+        class QmdJupyterRenderer(ExternalRenderer):
+            def render(self, fig_dict):
+                ipy_display({PLOTLY_MIME: figure_json(fig_dict)}, raw=True)
+
         _dark_template(pio)
-        pio.renderers.default = "plotly_mimetype"
+        pio.renderers["qmd"] = QmdJupyterRenderer()
+        pio.renderers.default = "qmd"
+
+        class QmdPlotlyFormatter(BaseFormatter):
+            format_type = Unicode(PLOTLY_MIME)
+            print_method = ObjectName("_qmd_plotly_")
+            _return_type = dict
+
+        plotly_formatter = QmdPlotlyFormatter(parent=ip.display_formatter)
+        ip.display_formatter.formatters[PLOTLY_MIME] = plotly_formatter
+        if PLOTLY_MIME not in ip.display_formatter.active_types:
+            ip.display_formatter.active_types.append(PLOTLY_MIME)
+        plotly_formatter.for_type(BaseFigure, figure_json)  # a figure as the last expression of a chunk
 
     on_import("plotly.io", configure)

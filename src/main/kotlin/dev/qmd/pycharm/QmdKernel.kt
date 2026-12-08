@@ -90,8 +90,8 @@ class QmdKernel(
         }
         process = pb.start()
         stdin = process.outputStream.bufferedWriter(StandardCharsets.UTF_8)
-        thread(isDaemon = true, name = "qmd-kernel-stdout") { readProtocol() }
-        thread(isDaemon = true, name = "qmd-kernel-stderr") { readStderr() }
+        startDaemon("qmd-kernel-stdout") { readProtocol() }
+        startDaemon("qmd-kernel-stderr") { readStderr() }
     }
 
     val isAlive: Boolean get() = state != State.DEAD && process.isAlive
@@ -148,7 +148,7 @@ class QmdKernel(
                 send(JsonObject().apply { addProperty("type", "shutdown") })
             } catch (_: Exception) {
             }
-            thread(isDaemon = true, name = "qmd-kernel-shutdown") {
+            startDaemon("qmd-kernel-shutdown") {
                 if (!process.waitFor(1500, TimeUnit.MILLISECONDS)) kill()
             }
         }
@@ -315,6 +315,10 @@ class QmdKernel(
     private fun JsonObject.int(key: String): Int = get(key)?.takeIf { !it.isJsonNull }?.asInt ?: 0
 
     companion object {
+        private fun startDaemon(name: String, body: () -> Unit) {
+            thread(isDaemon = true, name = name, block = body)
+        }
+
         private val LOG = logger<QmdKernel>()
         const val TABLE_MIME = "application/vnd.qmd.table+json"
         const val PLOTLY_MIME = "application/vnd.plotly.v1+json"

@@ -5,3 +5,5 @@ jupyter_client
 pandas
 matplotlib
 plotly
+# pandas Styler (df.style) needs it
+jinja2

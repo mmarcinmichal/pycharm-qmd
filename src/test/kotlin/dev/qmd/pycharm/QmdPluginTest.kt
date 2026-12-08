@@ -312,6 +312,10 @@ class QmdPluginTest : BasePlatformTestCase() {
         assertEquals(listOf(true, false), segs2.map { it is OutputSegment.Painted })
         // without JCEF everything is painted in one segment
         assertEquals(1, out.segments(htmlAsComponent = false).size)
+        // no plotly.js in the interpreter -> a message, never a network (CDN) fallback
+        val page = QmdHtmlOutput.buildPage(listOf(OutputItem.Html(HtmlKind.PLOTLY, "{}", null)), null, false, "t")
+        assertFalse(page, page.contains("http"))
+        assertTrue(page.contains("plotly.min.js was not found"))
     }
 
     // ------------------------------------------------------------------ inline expressions

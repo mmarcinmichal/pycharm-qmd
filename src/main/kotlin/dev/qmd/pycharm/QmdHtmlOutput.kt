@@ -31,7 +31,10 @@ import javax.swing.SwingUtilities
 /** Interactive HTML outputs (Plotly figures, pandas Styler, any `_repr_html_`) in an embedded browser below the chunk. */
 object QmdHtmlOutput {
     private val LOG = logger<QmdHtmlOutput>()
-    private const val PLOTLY_CDN = "https://cdn.plot.ly/plotly-3.0.1.min.js"
+    private const val STALE_PAGE_MS = 24L * 60 * 60 * 1000
+
+    @Volatile
+    private var cleanedUp = false
 
     @Volatile
     private var forceUnsupported = false
@@ -122,6 +125,12 @@ object QmdHtmlOutput {
 
     fun writePage(items: List<OutputItem.Html>, editor: Editor?, autoHeight: Boolean, title: String = "qmd output"): File {
         val dir = File(System.getProperty("java.io.tmpdir"), "qmd-html").apply { mkdirs() }
+        if (!cleanedUp) {
+            // pages opened in the external browser cannot be deleted right away; drop old ones once per session
+            cleanedUp = true
+            val cutoff = System.currentTimeMillis() - STALE_PAGE_MS
+            dir.listFiles { f -> f.isFile && f.name.endsWith(".html") && f.lastModified() < cutoff }?.forEach { it.delete() }
+        }
         val file = File(dir, UUID.randomUUID().toString() + ".html")
         file.writeText(buildPage(items, editor, autoHeight, title), StandardCharsets.UTF_8)
         return file
@@ -135,9 +144,9 @@ object QmdHtmlOutput {
         val needsPlotly = items.any { it.kind == HtmlKind.PLOTLY }
         val sb = StringBuilder()
         sb.append("<!doctype html><html><head><meta charset=\"utf-8\"><title>").append(escape(title)).append("</title>")
-        if (needsPlotly) {
-            val src = plotlyJs?.toURI()?.toString() ?: PLOTLY_CDN
-            sb.append("<script src=\"").append(src).append("\"></script>")
+        // plotly.js always comes from the interpreter's own plotly package: no network access, ever
+        if (needsPlotly && plotlyJs != null) {
+            sb.append("<script src=\"").append(plotlyJs.toURI().toString()).append("\"></script>")
         }
         sb.append("<style>")
         sb.append("html,body{margin:0;padding:0;").append(if (autoHeight || editor != null) "overflow:hidden;" else "")
@@ -152,6 +161,11 @@ object QmdHtmlOutput {
         for ((i, item) in items.withIndex()) {
             when (item.kind) {
                 HtmlKind.PLOTLY -> {
+                    if (plotlyJs == null) {
+                        sb.append("<div class=\"qmd-out\">Cannot show the Plotly figure: plotly.min.js was not found ")
+                            .append("in the plotly package of the Python interpreter.</div>")
+                        continue
+                    }
                     val h = plotlyHeight(item.content)
                     val json = item.content.replace("</", "<\\/")
                     sb.append("<div id=\"plot$i\" style=\"width:100%;height:${h}px\"></div><script>")
