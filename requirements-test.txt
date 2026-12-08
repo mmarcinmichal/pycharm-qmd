@@ -1,5 +1,5 @@
 # Python packages needed by the test suite (CI installs exactly this file).
-# For users of the plugin only the interpreter itself is required; see "Wymagania" in README.md.
+# For users of the plugin only the interpreter itself is required; see "Requirements" in README.md.
 ipykernel
 jupyter_client
 pandas

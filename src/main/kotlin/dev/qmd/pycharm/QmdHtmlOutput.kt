@@ -18,7 +18,10 @@ import com.intellij.ui.jcef.JBCefJSQuery
 import com.intellij.util.ui.JBUI
 import org.cef.browser.CefBrowser
 import org.cef.browser.CefFrame
+import org.cef.handler.CefLifeSpanHandlerAdapter
 import org.cef.handler.CefLoadHandlerAdapter
+import org.cef.handler.CefRequestHandlerAdapter
+import org.cef.network.CefRequest
 import java.awt.BorderLayout
 import java.awt.Dimension
 import java.awt.event.MouseWheelEvent
@@ -70,6 +73,7 @@ object QmdHtmlOutput {
             Disposer.register(inlay, browser)
             Disposer.register(inlay) { page.delete() }
             if (item.kind == HtmlKind.HTML) installAutoHeight(browser, panel, inlay)
+            installNavigationGuard(browser, page)
             browser.loadURL(page.toURI().toString())
             inlay
         } catch (e: Throwable) {
@@ -117,6 +121,38 @@ object QmdHtmlOutput {
                     "(function(){function r(){$report}; r(); if(window.ResizeObserver){new ResizeObserver(r).observe(document.body);} })();",
                     cefBrowser.url, 0,
                 )
+            }
+        }, browser.cefBrowser)
+    }
+
+    /** The embedded browser may only show its own output page; links and popups open in the system browser. */
+    fun isAllowedNavigation(url: String, page: File): Boolean {
+        if (url == "about:blank") return true
+        return try {
+            val target = java.net.URI(url)
+            target.scheme == "file" && File(target).canonicalFile == page.canonicalFile
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun isExternal(url: String) = url.startsWith("http://") || url.startsWith("https://") || url.startsWith("mailto:")
+
+    private fun installNavigationGuard(browser: JBCefBrowser, page: File) {
+        browser.jbCefClient.addRequestHandler(object : CefRequestHandlerAdapter() {
+            override fun onBeforeBrowse(
+                cefBrowser: CefBrowser, frame: CefFrame, request: CefRequest, userGesture: Boolean, isRedirect: Boolean,
+            ): Boolean {
+                val url = request.url ?: return true
+                if (isAllowedNavigation(url, page)) return false
+                if (userGesture && isExternal(url)) BrowserUtil.browse(url)
+                return true // cancel: never replace the output with another page
+            }
+        }, browser.cefBrowser)
+        browser.jbCefClient.addLifeSpanHandler(object : CefLifeSpanHandlerAdapter() {
+            override fun onBeforePopup(cefBrowser: CefBrowser, frame: CefFrame, targetUrl: String, targetFrameName: String?): Boolean {
+                if (isExternal(targetUrl)) BrowserUtil.browse(targetUrl)
+                return true // no popup windows from outputs
             }
         }, browser.cefBrowser)
     }

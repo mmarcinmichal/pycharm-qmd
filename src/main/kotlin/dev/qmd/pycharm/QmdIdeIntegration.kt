@@ -156,6 +156,10 @@ private class QmdToolbarPanel(private val project: Project, private val file: Vi
         createActionLabel("Clear Outputs") { QmdCommands.clearOutputs(editor) }
         createActionLabel("Render") { QuartoCommands.render(project, file) }
         createActionLabel("Preview") { QuartoCommands.preview(project, file) }
+        createActionLabel("Settings") {
+            com.intellij.openapi.options.ShowSettingsUtil.getInstance()
+                .showSettingsDialog(project, QmdSettingsConfigurable::class.java)
+        }
         refresh()
         val connection = project.messageBus.connect(fileEditor)
         connection.subscribe(QmdKernelStateListener.TOPIC, QmdKernelStateListener { path -> if (path == file.path) refresh() })
@@ -177,7 +181,8 @@ private class QmdToolbarPanel(private val project: Project, private val file: Vi
                 "builtin" -> " · built-in engine" + if (kernel.engineNote != null) " (Jupyter failed: ${kernel.engineNote})" else ""
                 else -> ""
             }
-            "Python ${kernel.pythonVersion ?: ""}: ${kernel.python}$engine — $state"
+            val outdated = kernel.newerInterpreter?.let { "  ⚠ interpreter changed to $it — Restart to use it" } ?: ""
+            "Python ${kernel.pythonVersion ?: ""}: ${kernel.python}$engine — $state$outdated"
         }
     }
 }

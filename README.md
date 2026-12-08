@@ -1,168 +1,179 @@
-# QMD Editor – wtyczka do PyCharma
+# QMD Editor for PyCharm
 
 [![Build](https://github.com/mmarcinmichal/pycharm-qmd/actions/workflows/build.yml/badge.svg)](https://github.com/mmarcinmichal/pycharm-qmd/actions/workflows/build.yml)
 
-Uruchamianie komórek Pythona w dokumentach Quarto (`.qmd`) w stylu RStudio. Klikasz ▶ przy komórce,
-a wynik pojawia się bezpośrednio pod nią w edytorze.
+**Interactive computational documents for PyCharm.** Run the Python chunks of Quarto (`.qmd`) documents right in
+the editor, RStudio style: click ▶ next to a chunk and its output appears directly below it. Notebook-style
+execution, while the document stays a plain, diff-friendly Markdown file.
 
-## Funkcje
+*Polska wersja: [README.pl.md](README.pl.md)*
 
-- ▶ w marginesie przy każdej komórce ```` ```{python} ```` (uruchom komórkę) i ⏫ (uruchom wszystkie powyżej).
-- Wyniki rysowane inline pod komórką: stdout, stderr, wartość ostatniego wyrażenia (`;` na końcu ją ukrywa),
-  tracebacki z **prawdziwymi numerami linii w pliku .qmd**, wykresy matplotlib.
-- Każdy wynik ma przyciski „Copy” i „✕” oraz status, licznik wykonań `[n]` i czas trwania.
-- Trwała sesja Pythona per dokument: zmienne są widoczne między komórkami, jak w notebooku.
-- **Dwa silniki, wybierane automatycznie:**
-  - **Jupyter (ipykernel)**: używany, gdy interpreter ma `ipykernel` i `jupyter_client`. Tak samo wykonuje kod Quarto.
-    Daje pełne IPython: wszystkie magie łącznie z `%%`, `clear_output`, bogate repr, poprawne przerywanie
-    i wykresy w jakości retina.
-  - **Wbudowany**: czysty Python 3.8+, bez dodatkowych pakietów. Jest automatycznym fallbackiem.
-  - Wymuszenie silnika: `-Dqmd.engine=jupyter|builtin` w *Help → Edit Custom VM Options*
-    albo zmienna środowiskowa `QMD_ENGINE`. Aktywny silnik widać na pasku nad edytorem.
-- **Run All i Run Above zatrzymują się na pierwszym błędzie**, jak `quarto render`. Kolejne komórki dostają
-  status „skipped”. **Interrupt** anuluje też komórki czekające w kolejce.
-- Interpreter projektu (Settings → Python Interpreter), w tym venv i conda. Jeśli projekt nie ma
-  interpretera, używany jest `python` z PATH.
-- **Tabele pandas** (DataFrame/Series) są rysowane natywnie w edytorze: wyrównane liczby, paski wierszy, `⋮` przy
-  przycięciu (według opcji pandas `display.max_rows` i `min_rows`) oraz rozmiar `N rows × M columns`.
-  „Copy” kopiuje tabelę jako TSV, gotową do wklejenia w Excelu.
-- **Interaktywne wykresy Plotly** oraz każdy wynik HTML (np. pandas Styler) pojawiają się w osadzonej przeglądarce
-  (JCEF) pod komórką. plotly.js jest ładowany lokalnie z pakietu `plotly` w Twoim środowisku, bez internetu.
-  `fig.show()` działa w obu silnikach. W ciemnym motywie IDE wykresy dostają szablon `plotly_dark`.
-  Przycisk „Open ↗” otwiera wynik w zwykłej przeglądarce.
-- **Quarto Preview** (Ctrl+Shift+K, jak w RStudio) uruchamia `quarto preview` i pokazuje podgląd w karcie IDE,
-  który odświeża się po każdym zapisie. **Quarto Render** uruchamia `quarto render` i otwiera wynik: HTML w IDE,
-  a PDF i DOCX w aplikacji systemowej. Oba pokazują log w oknie Run z przyciskiem Stop. `QUARTO_PYTHON` wskazuje
-  ten sam interpreter, w którym działają komórki. Quarto CLI jest szukane w PATH, `QUARTO_PATH` i typowych
-  katalogach instalacji (także w tym dołączonym do RStudio i Positron).
-- **Wyrażenia inline w tekście**, z tą samą składnią co w Quarto, więc `quarto render` wstawi te same wartości:
+## Features
+
+- **▶ in the gutter** of every ```` ```{python} ```` chunk (run the chunk) and ⏫ (run all chunks above).
+- **Inline outputs** below each chunk: stdout, stderr, the value of the last expression (a trailing `;` hides it),
+  tracebacks with **the real line numbers of the .qmd file**, and matplotlib figures. Every output has *Copy* and
+  *✕* buttons, a status, an execution counter `[n]` and the duration.
+- **A persistent Python session per document**: variables live across chunks, like in a notebook.
+- **Two engines, selected automatically**:
+  - **Jupyter (ipykernel)**, used when the interpreter has `ipykernel` and `jupyter_client`. This is how Quarto
+    itself executes code, and it gives you full IPython: all magics including `%%`, `clear_output`, rich reprs,
+    reliable interrupts and retina figures.
+  - **Built-in**: plain Python 3.8+ without any extra packages, used as the fallback.
+- **Run All / Run Above stop at the first error**, like `quarto render`. The following chunks are marked *skipped*.
+  *Interrupt* also cancels the chunks still waiting in the queue.
+- **pandas tables** (DataFrame / Series) are drawn natively in the editor: aligned numbers, zebra rows, `⋮`
+  truncation following pandas' `display.max_rows` / `min_rows`, and the `N rows × M columns` size. *Copy* puts the
+  table on the clipboard as TSV, ready to paste into a spreadsheet.
+- **Interactive Plotly figures** and any HTML output (e.g. pandas Styler) are shown in an embedded browser (JCEF)
+  below the chunk. plotly.js always comes from the `plotly` package of your interpreter, **never from the
+  internet**. `fig.show()` works in both engines, and dark IDE themes get the `plotly_dark` template.
+  *Open ↗* shows the output in the system browser.
+- **Inline expressions** in the text use the same syntax as Quarto, so `quarto render` inserts the same values:
 
   ```markdown
-  Obliczony wynik dla miasta **`{python} miasto`** to `{python} wynik`.
-  Brutto: `{python} round(wynik * 1.23, 2)`.
+  The result for **`{python} city`** is `{python} result`; gross: `{python} round(result * 1.23, 2)`.
   ```
 
-  Po uruchomieniu komórek każde wyrażenie jest obliczane w tej samej sesji Pythona, a wynik pojawia się tuż za nim
-  jako szara etykieta `⇒ Warszawa`. Błąd jest pokazywany na czerwono. Edycja wyrażenia chowa jego nieaktualną
-  wartość, a ponowne obliczenie bez uruchamiania komórek daje akcja *Evaluate Inline Expressions*. Wyrażenie musi być
-  w backtickach: zapis `**{python} miasto**` bez nich Quarto traktuje jak zwykły tekst. Obiekty `Markdown(...)`
-  wstawiają swój Markdown, a pozostałe wartości są wstawiane jako `str()`.
-- Działają `display()`, `input()` (okno dialogowe), `!polecenie`, `%pip install …`, `%matplotlib` (ignorowane, wykresy są zawsze inline),
-  `%cd`, `%time` oraz paski postępu ze znakiem `\r`.
-- Pasek nad edytorem: Run All, Run Above, Interrupt, Restart, Restart & Run All, Clear Outputs oraz stan sesji.
-- `#| eval: false` jest pomijane przez Run All i Run Above. Kliknięcie ▶ uruchamia komórkę mimo tego.
-- Podświetlanie składni i podpowiedzi Pythona wewnątrz bloków `{python}`. Plik `.qmd` otwiera się jako Markdown,
-  więc działa też podgląd.
+  After the chunks run, every expression is evaluated in the same session and its value appears right after it
+  (`⇒ Warsaw`), with errors shown in red. Editing an expression hides its stale value. Use *Evaluate Inline
+  Expressions* to re-evaluate without running chunks.
+- **Quarto Preview** (Ctrl+Shift+K) runs `quarto preview` and shows a live-reloading preview tab in the IDE.
+  **Quarto Render** runs `quarto render` and opens the result: HTML in the IDE, PDF / DOCX in the system application.
+  `QUARTO_PYTHON` points Quarto at the interpreter your chunks run in.
+- `display()`, `input()` (a dialog), `!shell`, `%pip install …`, `%cd`, `%time` and `\r` progress bars all work.
+- `#| eval: false` chunks are skipped by Run All / Run Above (clicking ▶ still runs them).
+- Python highlighting and code insight inside `{python}` chunks. `.qmd` files open as Markdown, so the Markdown
+  preview works too.
 
-## Skróty (jak w RStudio)
+## Shortcuts (as in RStudio)
 
-| Akcja                         | Windows/Linux       | macOS              |
-|-------------------------------|---------------------|--------------------|
-| Uruchom komórkę               | Ctrl+Shift+Enter    | Cmd+Shift+Enter    |
-| Uruchom zaznaczenie / linię   | Ctrl+Enter          | Cmd+Enter          |
-| Uruchom wszystkie             | Ctrl+Alt+R          | Cmd+Alt+R          |
-| Uruchom wszystkie powyżej     | Ctrl+Alt+P          | Cmd+Alt+P          |
-| Quarto Preview                | Ctrl+Shift+K        | Cmd+Shift+K        |
+| Action                      | Windows / Linux   | macOS            |
+|-----------------------------|-------------------|------------------|
+| Run chunk                   | Ctrl+Shift+Enter  | Cmd+Shift+Enter  |
+| Run selection / line        | Ctrl+Enter        | Cmd+Enter        |
+| Run all chunks              | Ctrl+Alt+R        | Cmd+Alt+R        |
+| Run all chunks above        | Ctrl+Alt+P        | Cmd+Alt+P        |
+| Quarto Preview              | Ctrl+Shift+K      | Cmd+Shift+K      |
 
-Skróty mają pierwszeństwo tylko w plikach `.qmd`. Gdy kursor jest poza komórką, Ctrl+Enter i Ctrl+Shift+Enter
-działają normalnie. Wszystkie akcje są też w menu kontekstowym edytora i w Tools → **Quarto**.
+The shortcuts take precedence only in `.qmd` files. Outside a chunk, Ctrl+Enter and Ctrl+Shift+Enter keep their
+usual meaning. Every action is also in the editor context menu and in *Tools → QMD Editor*.
 
-## Wymagania
+## Settings
 
-Do **używania** wtyczki potrzebne są:
+*Settings → Tools → QMD Editor* (also the *Settings* link in the editor toolbar). Stored per user in the IDE
+configuration, never in the project:
 
-| Co                         | Wymagane?    | Do czego                                                      |
-|----------------------------|--------------|---------------------------------------------------------------|
-| PyCharm 2026.3.x           | tak          | zob. [Kompatybilność](#kompatybilność)                         |
-| Python 3.8+                | tak          | interpreter projektu (Settings → Python Interpreter), w nim działają komórki |
-| `ipykernel`, `jupyter_client` | opcjonalnie | silnik Jupyter (pełne IPython). Bez nich działa silnik wbudowany |
-| `matplotlib`, `pandas`, `plotly` | opcjonalnie | wykresy, tabele i interaktywne wykresy. Tylko jeśli używasz ich w dokumencie |
-| [Quarto CLI](https://quarto.org/docs/get-started/) 1.4+ | opcjonalnie | Render/Preview. Wtyczka szuka go w PATH, w `QUARTO_PATH` i w domyślnych katalogach instalacji |
+- **Engine**: automatic, Jupyter or built-in.
+- **Interpreter**: empty means the project interpreter (*Settings → Python Interpreter*).
+- **Stop the Python session when the document is closed** (on by default) frees the memory held by large data or
+  models.
+- **Quarto CLI**: empty means auto-detection (`PATH`, `QUARTO_PATH`, the default install locations, including the
+  copies bundled with RStudio and Positron).
 
-Pakiety Pythona instaluje się w interpreterze projektu, np. `pip install ipykernel jupyter_client matplotlib pandas plotly`.
-Ścieżki do Quarto czy interpretera **nie są** częścią builda ani repozytorium: to ustawienia maszyny użytkownika.
-Python i Quarto można wskazać ręcznie opcjami `-Dqmd.python=…` i `-Dqmd.quarto=…` w
-*Help → Edit Custom VM Options*.
+## Session lifecycle
 
-Do **budowania** wtyczki wystarczy Java 17+ do uruchomienia Gradle (zob. [Budowanie](#budowanie-i-rozwój)).
-Zależności Pythona dla testów są spisane w `requirements-test.txt`.
+- One session per document. It starts on the first run, off the UI thread, and the outputs appear as *queued*
+  right away.
+- **Renaming or moving** the document keeps its session.
+- **When the interpreter changes** (project interpreter or settings), the running session is not killed. The
+  toolbar shows a warning and a notification offers *Restart Python*.
+- The session stops on *Restart* / *Stop*, when the project closes, or when the document is closed (configurable).
 
-## Instalacja
+## Requirements
 
-1. Pobierz ZIP: artefakt `plugin-zip` z ostatniego przebiegu [GitHub Actions](https://github.com/mmarcinmichal/pycharm-qmd/actions)
-   albo zbuduj go sam (`gradlew buildPlugin` → `build/distributions/`).
-2. `Settings → Plugins → ⚙ → Install Plugin from Disk…` i wskaż ZIP.
-3. Zrestartuj PyCharma i otwórz `samples/demo.qmd`.
+| What                                  | Required? | For                                                         |
+|---------------------------------------|-----------|-------------------------------------------------------------|
+| PyCharm 2026.3.x                      | yes       | see [Compatibility](#compatibility)                          |
+| Python 3.8+                           | yes       | the interpreter the chunks run in                           |
+| `ipykernel`, `jupyter_client`         | optional  | the Jupyter engine; the built-in engine works without them  |
+| `matplotlib`, `pandas`, `plotly`      | optional  | figures, tables and interactive plots, only if you use them |
+| [Quarto CLI](https://quarto.org/docs/get-started/) 1.4+ | optional | Render / Preview                       |
 
-## Kompatybilność
+Install the Python packages into the project interpreter, e.g.
+`pip install ipykernel jupyter_client matplotlib pandas plotly`.
 
-| PyCharm            | Build | Status                                   |
-|--------------------|-------|------------------------------------------|
-| 2026.3 – 2026.3.x  | 263.* | wspierany, sprawdzany przez Plugin Verifier |
+## Installation
 
-Wtyczka jest kompilowana przeciwko najniższej wspieranej wersji (2026.3). Przy każdym pushu
-[IntelliJ Plugin Verifier](https://github.com/JetBrains/intellij-plugin-verifier) sprawdza zgodność binarną
-z obiema granicami zakresu (`verifierPycharmVersions` w `gradle.properties`). Zakres nie jest otwarty w górę:
-nowa linia PyCharma (264.*) zostanie dodana po weryfikacji.
+1. Download the ZIP from the [latest release](https://github.com/mmarcinmichal/pycharm-qmd/releases) (or the
+   `plugin-zip` artifact of a [CI run](https://github.com/mmarcinmichal/pycharm-qmd/actions)), or build it yourself.
+2. *Settings → Plugins → ⚙ → Install Plugin from Disk…* and select the ZIP.
+3. Restart PyCharm and open `samples/demo.qmd`.
 
-## Budowanie i rozwój
+## Compatibility
 
-Wystarczy Git i dowolna Java 17+ do uruchomienia Gradle. Build sam pobiera PyCharma 2026.3 (wersja z
-`platformVersion`), a gdy w systemie nie ma JDK 25, także JDK 25 (toolchain przez foojay).
+| PyCharm            | Build | Status                                      |
+|--------------------|-------|---------------------------------------------|
+| 2026.3 – 2026.3.x  | 263.* | supported, checked by the Plugin Verifier   |
+
+The plugin is compiled against the lowest supported version (2026.3). On every push the
+[IntelliJ Plugin Verifier](https://github.com/JetBrains/intellij-plugin-verifier) checks binary compatibility with
+both ends of the declared range (`verifierPycharmVersions` in `gradle.properties`). The range is deliberately not
+open-ended: the next PyCharm line (264.*) will be added after it has been verified. The tests run on Linux, Windows
+and macOS.
+
+## Building and development
+
+All you need is Git and any Java 17+ to run Gradle. The build downloads PyCharm 2026.3 (`platformVersion`) and,
+if no JDK 25 is installed, a JDK 25 toolchain (via foojay).
 
 ```shell
 ./gradlew buildPlugin   # -> build/distributions/*.zip
-./gradlew test          # testy headless, w tym prawdziwe wykonanie komórek przez kernel
-./gradlew verifyPlugin  # Plugin Verifier dla wersji z verifierPycharmVersions
-./gradlew runIde        # PyCharm w piaskownicy z załadowaną wtyczką
+./gradlew test          # headless tests, including real chunk execution in both engines
+./gradlew verifyPlugin  # Plugin Verifier for the versions in verifierPycharmVersions
+./gradlew runIde        # a sandbox PyCharm with the plugin installed
 ```
 
-Testy kernela wymagają Pythona 3 w PATH z pakietami z `requirements-test.txt` (`pip install -r requirements-test.txt`).
-Test Plotly uruchamia się tylko wtedy, gdy zmienna `QMD_TEST_PYTHON` wskazuje interpreter z zainstalowanym `plotly`.
+The kernel tests need a Python 3 on `PATH` with the packages from `requirements-test.txt`. The Plotly test runs
+only when `QMD_TEST_PYTHON` points to an interpreter with `plotly`.
 
-**Opcjonalne ustawienia lokalne** trzymaj w `~/.gradle/gradle.properties` (nigdy w repozytorium):
+**Optional local settings** belong in `~/.gradle/gradle.properties`, never in the repository:
 
 ```properties
-# użyj zainstalowanego PyCharma zamiast pobierać go (albo zmienna PYCHARM_PATH)
-pycharmPath=<katalog instalacji PyCharma>
-# wskaż istniejący JDK 25, np. JBR z PyCharma, zamiast pobierać toolchain
-org.gradle.java.installations.paths=<katalog JDK 25>
+# use an installed PyCharm instead of downloading it (or the PYCHARM_PATH environment variable)
+pycharmPath=<PyCharm installation directory>
+# use an existing JDK 25 (e.g. the JBR of PyCharm) instead of downloading a toolchain
+org.gradle.java.installations.paths=<JDK 25 directory>
 ```
 
-CI (`.github/workflows/build.yml`) na każdy push i pull request buduje wtyczkę, uruchamia testy z prawdziwym
-Pythonem, publikuje ZIP jako artefakt i uruchamia Plugin Verifier.
+**CI** (`.github/workflows/build.yml`) builds the plugin and runs the tests with a real Python on Linux, Windows and
+macOS, publishes the ZIP as an artifact and runs the Plugin Verifier. **Releases**
+(`.github/workflows/release.yml`): bump `pluginVersion`, update `CHANGELOG.md`, then push a tag `v<pluginVersion>`.
+The workflow builds, verifies and attaches the ZIP to a GitHub Release.
 
-## Architektura
+## Architecture
 
 ```
 src/main/kotlin/dev/qmd/pycharm/
-  QmdChunks.kt          parser komórek (front matter, zagnieżdżone bloki ````, opcje #|)
-  QmdKernel.kt          proces Pythona + protokół JSON-lines (stdin/stdout)
-  QmdKernelService.kt   jeden kernel na plik .qmd, wybór interpretera, input()
-  QmdOutputs.kt         model wyników, renderer inlayów (tekst, obrazy, tabele), segmenty, menedżer wyników
-  QmdHtmlOutput.kt      HTML/Plotly w osadzonej przeglądarce JCEF, „Open in browser”
-  QmdQuarto.kt          Quarto Render / Preview, wyszukiwanie Quarto CLI
-  QmdInline.kt          wartości wyrażeń inline `{python} expr` w tekście
-  QmdCommands.kt        Run chunk/all/above/below/selection, interrupt, restart, clear
-  QmdIdeIntegration.kt  ikony w marginesie, język dla {python}, ActionPromoter, pasek, myszka
-  QmdActions.kt         akcje IDE
+  QmdChunks.kt          chunk and inline-expression parser (front matter, nested fences, #| options)
+  QmdKernel.kt          the Python process and its JSON-lines protocol (stdin/stdout)
+  QmdKernelService.kt   one session per document, lifecycle, interpreter resolution, input()
+  QmdSettings.kt        settings page and per-user state
+  QmdOutputs.kt         output model, inlay renderer (text, images, tables), segments, output manager
+  QmdHtmlOutput.kt      HTML / Plotly in an embedded JCEF browser, navigation guard, "Open in browser"
+  QmdInline.kt          values of inline `{python} expr` expressions
+  QmdQuarto.kt          Quarto Render / Preview, Quarto CLI lookup
+  QmdCommands.kt        run chunk / all / above / below / selection, interrupt, restart, clear
+  QmdIdeIntegration.kt  gutter icons, {python} language injection, ActionPromoter, toolbar, mouse handling
+  QmdActions.kt         IDE actions
 src/main/resources/qmd/
-  qmd_kernel.py         kernel: trwała przestrzeń nazw, przechwytywanie fd 1/2, display, magie
-  qmd_mpl_backend.py    backend matplotlib: plt.show() wysyła PNG do IDE
-  qmd_display.py        tabele pandas (JSON), Plotly (JSON + lokalny plotly.js), formatter IPython
+  qmd_kernel.py         the kernel bridge: Jupyter engine via jupyter_client, or the built-in engine
+  qmd_mpl_backend.py    matplotlib backend: plt.show() sends PNGs to the IDE
+  qmd_display.py        pandas tables, Plotly figures, inline values, IPython formatters
 ```
 
-`qmd_kernel.py` to jeden most z dwoma silnikami. Z ipykernel uruchamia prawdziwy kernel Jupyter
-(przez `jupyter_client`) i tłumaczy komunikaty iopub na własny protokół JSON-lines. Bez ipykernel wykonuje kod sam.
-Strona Kotlinowa nie wie, który silnik działa. Tracebacki z obu silników są przepisywane na numery linii pliku `.qmd`.
+`qmd_kernel.py` is one bridge with two engines. With ipykernel it starts a real Jupyter kernel and translates its
+iopub messages into the plugin's JSON-lines protocol; without it, it executes the code itself. The Kotlin side does
+not know which engine runs. Tracebacks from both engines are mapped to the line numbers of the `.qmd` file.
 
-Pomysły z prototypu „Quarto Cells” wcielone w tę wersję: silnik Jupyter, stop-on-error, `clear_output`,
-`eval: no/off`, wcięcie fence do 3 spacji (CommonMark) oraz limit rozmiaru obrazów.
+## Limitations
 
-## Ograniczenia
+- Only Python chunks are executed. `{r}`, `{bash}`, etc. are highlighted but not run.
+- Outputs live in the IDE until the project is closed; they are not saved into the document.
+- The built-in engine cannot interrupt a blocking C call (e.g. `time.sleep`) on Windows; the Jupyter engine can.
+- Very wide tables are clipped to the editor width (*Copy* gives the full data). ipywidgets are not supported.
+- Cell magics (`%%…`) work only in the Jupyter engine.
 
-- Wykonywane są tylko komórki Pythona. `{r}`, `{bash}` itd. są podświetlane, ale nie uruchamiane.
-- Wyniki żyją w pamięci IDE do zamknięcia projektu i nie są zapisywane do pliku.
-- Silnik wbudowany na Windows nie przerwie blokującego wywołania C, np. `time.sleep`. Silnik Jupyter przerywa poprawnie.
-- Bardzo szerokie tabele są przycinane do szerokości edytora (pełne dane daje „Copy”). Widgety ipywidgets nie są obsługiwane.
-- W silniku wbudowanym nie działają magie komórkowe `%%…` (w Jupyterze działają).
+## License
+
+[Apache License 2.0](LICENSE)

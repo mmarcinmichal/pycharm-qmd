@@ -13,7 +13,6 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedDeque
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
-import kotlin.concurrent.thread
 
 /** Callbacks are invoked on kernel reader threads, never on the EDT. */
 interface QmdExecutionListener {
@@ -53,6 +52,8 @@ class QmdKernel(
         private set
     @Volatile var engineNote: String? = null
         private set
+    /** Set when the document would now get a different interpreter (project SDK / settings changed). */
+    @Volatile var newerInterpreter: String? = null
 
     /** Asked (on a reader thread) when user code calls input(); returns null when cancelled. */
     @Volatile var inputHandler: ((prompt: String) -> String?)? = null
@@ -76,8 +77,8 @@ class QmdKernel(
         env.remove("MPLBACKEND")
         // lets qmd_display pick the plotly_dark template under a dark IDE theme
         env["QMD_DARK"] = if (com.intellij.ui.JBColor.isBright()) "0" else "1"
-        // auto (default) | jupyter | builtin — e.g. -Dqmd.engine=builtin in Help | Edit Custom VM Options
-        System.getProperty("qmd.engine")?.takeIf { it.isNotBlank() }?.let { env["QMD_ENGINE"] = it }
+        // auto | jupyter | builtin, from Settings | Tools | QMD Editor (or -Dqmd.engine)
+        env["QMD_ENGINE"] = QmdSettings.get().engine.id
         val pyPath = (extraPythonPath + listOfNotNull(env["PYTHONPATH"])).filter { it.isNotBlank() }
         if (pyPath.isNotEmpty()) env["PYTHONPATH"] = pyPath.joinToString(File.pathSeparator)
         // Make venv / conda environments work without activation (DLL lookup on Windows).
@@ -316,7 +317,7 @@ class QmdKernel(
 
     companion object {
         private fun startDaemon(name: String, body: () -> Unit) {
-            thread(isDaemon = true, name = name, block = body)
+            Thread(body, name).apply { isDaemon = true }.start()
         }
 
         private val LOG = logger<QmdKernel>()

@@ -261,7 +261,7 @@ class QmdPluginTest : BasePlatformTestCase() {
         try {
             for (engine in listOf("jupyter", "builtin")) {
                 System.setProperty("qmd.engine", engine)
-                project.getService(QmdKernelService::class.java).dispose()
+                project.getService(QmdKernelService::class.java).shutdownAll()
                 myFixture.configureByText("plot-$engine.qmd", """
                     ```{python}
                     import plotly.express as px
@@ -447,9 +447,93 @@ class QmdPluginTest : BasePlatformTestCase() {
         }
     }
 
+    // ------------------------------------------------------------------ v0.4: settings & kernel lifecycle
+
+    private val service get() = project.getService(QmdKernelService::class.java)
+
+    private fun runFirstChunk(name: String, code: String): com.intellij.openapi.editor.Editor {
+        myFixture.configureByText(name, "```{python}\n$code\n```\n\nprint(x)\n")
+        val editor = myFixture.editor
+        QmdCommands.runAll(project, editor)
+        assertEquals(ChunkStatus.OK, waitForOutputs(editor.document).single().status)
+        return editor
+    }
+
+    fun testEngineFromSettingsPage() {
+        val state = QmdSettings.get().state
+        try {
+            state.engine = QmdEngine.BUILTIN
+            runFirstChunk("engine.qmd", "x = 1")
+            assertEquals("builtin", service.kernelFor(myFixture.file.virtualFile)!!.engine)
+        } finally {
+            state.engine = QmdEngine.AUTO
+        }
+    }
+
+    fun testRenameKeepsSession() {
+        val editor = runFirstChunk("before.qmd", "x = 5")
+        val vf = myFixture.file.virtualFile
+        val kernel = service.kernelFor(vf)!!
+        com.intellij.openapi.application.WriteAction.run<Exception> { vf.rename(this, "after.qmd") }
+        assertEquals("after.qmd", vf.name)
+        assertSame(kernel, service.kernelFor(vf))
+        // the renamed document still sees its variables
+        val doc = editor.document
+        val at = doc.text.indexOf("print(x)")
+        editor.selectionModel.setSelection(at, at + "print(x)".length)
+        QmdCommands.clearOutputs(editor)
+        QmdCommands.runSelectionOrLine(project, editor)
+        assertEquals("5", waitForOutputs(doc).single().plainText().trim())
+    }
+
+    fun testClosingTheDocumentStopsTheSession() {
+        val state = QmdSettings.get().state
+        runFirstChunk("close.qmd", "x = 1")
+        val vf = myFixture.file.virtualFile
+        val kernel = service.kernelFor(vf)!!
+        try {
+            state.stopKernelOnClose = false
+            service.fileClosed(vf)
+            assertSame("kept when disabled", kernel, service.kernelFor(vf))
+            state.stopKernelOnClose = true
+            service.fileClosed(vf)
+            assertNull(service.kernelFor(vf))
+            assertFalse(kernel.isAlive)
+        } finally {
+            state.stopKernelOnClose = true
+        }
+    }
+
+    fun testInterpreterChangeIsDetected() {
+        val state = QmdSettings.get().state
+        runFirstChunk("interp.qmd", "x = 1")
+        val vf = myFixture.file.virtualFile
+        val kernel = service.kernelFor(vf)!!
+        val other = com.intellij.openapi.util.io.FileUtil.createTempFile("other-python", ".exe")
+        try {
+            service.checkInterpreters()
+            assertNull("nothing changed yet", kernel.newerInterpreter)
+            state.pythonPath = other.absolutePath
+            service.checkInterpreters()
+            assertEquals(other.absolutePath, kernel.newerInterpreter)
+            assertTrue("still running until the user restarts", kernel.isAlive)
+        } finally {
+            state.pythonPath = ""
+        }
+    }
+
+    fun testEmbeddedBrowserNavigationGuard() {
+        val page = com.intellij.openapi.util.io.FileUtil.createTempFile("qmd-page", ".html")
+        assertTrue(QmdHtmlOutput.isAllowedNavigation(page.toURI().toString(), page))
+        assertTrue(QmdHtmlOutput.isAllowedNavigation("about:blank", page))
+        assertFalse(QmdHtmlOutput.isAllowedNavigation("https://example.com/", page))
+        assertFalse(QmdHtmlOutput.isAllowedNavigation(java.io.File(page.parentFile, "other.html").toURI().toString(), page))
+        assertFalse(QmdHtmlOutput.isAllowedNavigation("javascript:alert(1)", page))
+    }
+
     override fun tearDown() {
         try {
-            project.getService(QmdKernelService::class.java).dispose()
+            service.shutdownAll()
         } finally {
             super.tearDown()
         }

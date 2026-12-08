@@ -40,7 +40,10 @@ object QmdInlineValues {
 
     /** Evaluates every inline expression of [document]; the request runs after the chunks already queued in [kernel]. */
     fun refresh(document: Document, kernel: QmdKernel, parent: Disposable) {
-        val exprs = QmdChunkParser.inlineExpressions(document.charsSequence)
+        // may be called off the EDT (kernel executor): read the text under a read lock
+        val exprs = com.intellij.openapi.application.runReadActionBlocking {
+            QmdChunkParser.inlineExpressions(document.immutableCharSequence)
+        }
         if (exprs.isEmpty()) {
             edt { clear(document) }
             return

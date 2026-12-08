@@ -70,11 +70,10 @@ object QmdCommands {
         if (code.isBlank()) return
         val chunk = QmdChunkParser.chunkAtLine(doc, startLine)
         val file = fileOf(editor) ?: return
-        val kernel = kernel(project, file) ?: return
         val anchorStart = chunk?.startOffset ?: doc.getLineStartOffset(startLine)
         val anchorEnd = chunk?.endOffset ?: doc.getLineEndOffset(endLine)
-        submit(kernel, editor, file, code, startLine, anchorStart, anchorEnd, "lines ${startLine + 1}–${endLine + 1}")
-        QmdInlineValues.refresh(editor.document, kernel, project.service<QmdKernelService>())
+        val out = prepare(editor, anchorStart, anchorEnd, "lines ${startLine + 1}–${endLine + 1}")
+        dispatch(project, editor, file, listOf(Job(out, code, startLine, null)))
     }
 
     fun runChunks(project: Project, editor: Editor, chunks: List<QmdChunk>, respectEval: Boolean) {
@@ -88,14 +87,10 @@ object QmdCommands {
             return
         }
         if (runnable.isEmpty()) return
-        val kernel = kernel(project, file) ?: return
         // several chunks = one batch: the kernel skips the rest after the first error (like quarto render)
         val batch = if (runnable.size > 1) "b" + System.nanoTime() else null
-        for (c in runnable) {
-            submit(kernel, editor, file, c.code, c.codeStartLine, c.startOffset, c.endOffset, c.label, batch)
-        }
-        // inline `{python} expr` values, evaluated after the chunks above
-        QmdInlineValues.refresh(editor.document, kernel, project.service<QmdKernelService>())
+        val jobs = runnable.map { c -> Job(prepare(editor, c.startOffset, c.endOffset, c.label), c.code, c.codeStartLine, batch) }
+        dispatch(project, editor, file, jobs)
     }
 
     /** Re-evaluates the inline `{python} expr` expressions in the running session. */
@@ -128,10 +123,13 @@ object QmdCommands {
 
     fun restart(project: Project, file: VirtualFile) {
         clearInline(file) // a fresh session has none of the old variables
-        try {
-            project.service<QmdKernelService>().restart(file)
-        } catch (e: QmdKernelException) {
-            notify(project, e.message ?: "Cannot start Python", NotificationType.ERROR)
+        val service = project.service<QmdKernelService>()
+        service.executor.execute {
+            try {
+                service.restart(file)
+            } catch (e: QmdKernelException) {
+                edt { notify(project, e.message ?: "Cannot start Python", NotificationType.ERROR) }
+            }
         }
     }
 
@@ -144,19 +142,44 @@ object QmdCommands {
 
     private fun fileOf(editor: Editor): VirtualFile? = FileDocumentManager.getInstance().getFile(editor.document)
 
-    private fun kernel(project: Project, file: VirtualFile): QmdKernel? = try {
-        project.service<QmdKernelService>().getOrStart(file)
-    } catch (e: QmdKernelException) {
-        notify(project, e.message ?: "Cannot start Python", NotificationType.ERROR)
-        null
+    private class Job(val out: ChunkOutput, val code: String, val codeLine: Int, val batch: String?)
+
+    /** Shows the (queued) output right away, on the EDT. */
+    private fun prepare(editor: Editor, anchorStart: Int, anchorEnd: Int, label: String): ChunkOutput =
+        QmdOutputManager.create(editor.document, anchorStart, anchorEnd, label).also { it.changed() }
+
+    /**
+     * Starts the kernel if needed and submits [jobs], then the inline expressions of the document — all on the
+     * service's sequential executor, so the EDT never waits for a Python process and the order is preserved.
+     */
+    private fun dispatch(project: Project, editor: Editor, file: VirtualFile, jobs: List<Job>) {
+        val service = project.service<QmdKernelService>()
+        val document = editor.document
+        service.executor.execute {
+            val kernel = try {
+                service.getOrStart(file)
+            } catch (e: QmdKernelException) {
+                val message = e.message ?: "Cannot start Python"
+                edt {
+                    jobs.forEach { j ->
+                        j.out.status = ChunkStatus.ERROR
+                        j.out.append(OutputKind.ERROR, message + "\n")
+                        j.out.changed()
+                    }
+                    notify(project, message, NotificationType.ERROR)
+                }
+                return@execute
+            }
+            for (j in jobs) execute(kernel, file, j)
+            QmdInlineValues.refresh(document, kernel, service) // evaluated after the chunks above
+        }
     }
 
-    private fun submit(
-        kernel: QmdKernel, editor: Editor, file: VirtualFile, code: String, codeLine: Int,
-        anchorStart: Int, anchorEnd: Int, label: String, batch: String? = null,
-    ) {
-        val out = QmdOutputManager.create(editor.document, anchorStart, anchorEnd, label)
-        out.changed()
+    private fun execute(kernel: QmdKernel, file: VirtualFile, job: Job) {
+        val out = job.out
+        val code = job.code
+        val codeLine = job.codeLine
+        val batch = job.batch
         fun ui(block: () -> Unit) = edt { block(); out.changed() }
         kernel.execute(code, file.path, codeLine, object : QmdExecutionListener {
             override fun started(executionCount: Int) = ui {

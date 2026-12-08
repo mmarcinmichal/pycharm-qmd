@@ -1,10 +1,12 @@
 <idea-plugin>
     <!-- id and name are set from gradle.properties (pluginGroup, pluginName) at build time -->
-    <id>io.github.mmironczuk.qmd</id>
+    <id>io.github.mmarcinmichal.qmd</id>
     <name>QMD Editor</name>
     <vendor url="https://github.com/mmarcinmichal/pycharm-qmd">pycharm-qmd</vendor>
     <description><![CDATA[
-    Run Python code chunks of <b>Quarto (.qmd)</b> documents directly in the editor, RStudio style.
+    <b>Interactive computational documents for PyCharm.</b>
+    Run the Python chunks of <b>Quarto (.qmd)</b> documents directly in the editor, RStudio style: persistent
+    Jupyter or built-in Python sessions, inline outputs, pandas tables and interactive visualizations.
     <ul>
       <li>&#9654; gutter icon on every <code>```{python}</code> chunk, outputs rendered inline below the chunk</li>
       <li>persistent Python session per document using the project interpreter (venv / conda / system)</li>
@@ -16,6 +18,7 @@
       <li>inline expressions in the text (<code>`{python} round(x, 2)`</code>) with their values shown right after them</li>
       <li>Quarto Render and live Quarto Preview (Ctrl+Shift+K) inside the IDE</li>
       <li>Python syntax highlighting and code insight inside <code>{python}</code> fences</li>
+      <li>Settings | Tools | QMD Editor: engine, interpreter, Quarto CLI, session lifecycle</li>
     </ul>
     ]]></description>
 
@@ -32,14 +35,23 @@
         <editorFactoryListener implementation="dev.qmd.pycharm.QmdEditorListener"/>
         <actionPromoter implementation="dev.qmd.pycharm.QmdActionPromoter"/>
         <notificationGroup id="Quarto QMD Runner" displayType="BALLOON"/>
+        <applicationConfigurable parentId="tools" instance="dev.qmd.pycharm.QmdSettingsConfigurable"
+                                 id="dev.qmd.pycharm.settings" displayName="QMD Editor"/>
     </extensions>
+
+    <projectListeners>
+        <listener class="dev.qmd.pycharm.QmdFileCloseListener"
+                  topic="com.intellij.openapi.fileEditor.FileEditorManagerListener"/>
+        <listener class="dev.qmd.pycharm.QmdRootsListener"
+                  topic="com.intellij.openapi.roots.ModuleRootListener"/>
+    </projectListeners>
 
     <extensions defaultExtensionNs="org.intellij.markdown">
         <fenceLanguageProvider implementation="dev.qmd.pycharm.QuartoFenceLanguageProvider" order="first"/>
     </extensions>
 
     <actions>
-        <group id="Qmd.Group" text="Quarto" popup="true" icon="AllIcons.Actions.Execute">
+        <group id="Qmd.Group" text="QMD Editor" popup="true" icon="AllIcons.Actions.Execute">
             <action id="Qmd.RunChunk" class="dev.qmd.pycharm.QmdRunChunkAction" text="Run Chunk"
                     description="Run the Python chunk under the caret" icon="AllIcons.Actions.Execute">
                 <keyboard-shortcut keymap="$default" first-keystroke="ctrl shift ENTER"/>

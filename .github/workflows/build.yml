@@ -15,8 +15,15 @@ permissions:
 
 jobs:
   build:
-    name: Build & test
-    runs-on: ubuntu-latest
+    name: Build & test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v7
 
@@ -33,21 +40,22 @@ jobs:
           python-version: "3.12"
 
       - name: Install Python test dependencies
-        run: python -m pip install -r requirements-test.txt
+        run: |
+          python -m pip install -r requirements-test.txt
+          echo "QMD_TEST_PYTHON=$(python -c 'import sys; print(sys.executable)')" >> "$GITHUB_ENV"
 
       - name: Build plugin and run tests
-        env:
-          QMD_TEST_PYTHON: ${{ env.pythonLocation }}/bin/python
         run: ./gradlew buildPlugin test --stacktrace
 
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: test-reports
+          name: test-reports-${{ matrix.os }}
           path: build/reports/tests
 
       - name: Upload plugin
+        if: matrix.os == 'ubuntu-latest'
         uses: actions/upload-artifact@v7
         with:
           name: plugin-zip

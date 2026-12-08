@@ -28,7 +28,7 @@ import java.util.concurrent.ConcurrentHashMap
 /** Locates the Quarto CLI. */
 object QuartoCli {
     fun find(): String? {
-        System.getProperty("qmd.quarto")?.takeIf { File(it).isFile }?.let { return it }
+        QmdSettings.get().quartoOverride?.let { return it }
         System.getenv("QUARTO_PATH")?.takeIf { File(it).isFile }?.let { return it }
         val names = if (SystemInfo.isWindows) listOf("quarto.exe", "quarto.cmd") else listOf("quarto")
         for (n in names) QmdUtil.findOnPath(n).firstOrNull()?.let { return it.absolutePath }
