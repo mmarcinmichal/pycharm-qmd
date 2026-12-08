@@ -6,6 +6,10 @@ Keep the entries short and user-facing: the section of the current version is sh
 
 ## [Unreleased]
 
+### Added
+- Projects opened in Safe Mode never run code: trust the project to run chunks or Quarto.
+- `CITATION.cff`: cite QMD Editor in publications ("Cite this repository" on GitHub).
+
 ## [0.4.0] - 2026-12-08
 
 ### Added

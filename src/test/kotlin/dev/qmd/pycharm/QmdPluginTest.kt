@@ -525,6 +525,28 @@ class QmdPluginTest : BasePlatformTestCase() {
         }
     }
 
+    fun testNothingRunsInAnUntrustedProject() {
+        myFixture.configureByText("safe.qmd", "```{python}\nx = 1\n```\n")
+        val editor = myFixture.editor
+        // the platform trusts every project in unit-test mode, so simulate Safe Mode
+        QmdTrust.overrideForTests = false
+        try {
+            assertFalse(QmdTrust.isTrusted(project))
+            QmdCommands.runAll(project, editor)
+            QmdCommands.runSelectionOrLine(project, editor)
+            PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+            assertTrue("no outputs", QmdOutputManager.outputs(editor.document).isEmpty())
+            assertNull("no Python process", service.kernelFor(myFixture.file.virtualFile))
+            assertNull("no quarto either", project.getService(QuartoService::class.java).commandLine(myFixture.file.virtualFile, "render"))
+        } finally {
+            QmdTrust.overrideForTests = null
+        }
+        // and with trust, the same document runs
+        assertTrue(QmdTrust.isTrusted(project))
+        QmdCommands.runAll(project, editor)
+        assertEquals(ChunkStatus.OK, waitForOutputs(editor.document).single().status)
+    }
+
     fun testEmbeddedBrowserNavigationGuard() {
         val page = com.intellij.openapi.util.io.FileUtil.createTempFile("qmd-page", ".html")
         assertTrue(QmdHtmlOutput.isAllowedNavigation(page.toURI().toString(), page))

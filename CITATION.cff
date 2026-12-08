@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use QMD Editor in your research, please cite it using the metadata below."
+type: software
+title: "QMD Editor: interactive computational documents for PyCharm"
+abstract: >-
+  A PyCharm plugin that runs the Python chunks of Quarto (.qmd) documents directly in the editor, with persistent
+  Jupyter or built-in Python sessions, inline outputs, native pandas tables, interactive Plotly figures, inline
+  expressions and Quarto render / preview, while the document stays a plain Markdown file.
+authors:
+  - given-names: Marcin
+    family-names: Mirończuk
+version: 0.4.0
+date-released: 2026-12-08
+license: Apache-2.0
+repository-code: "https://github.com/mmarcinmichal/pycharm-qmd"
+url: "https://github.com/mmarcinmichal/pycharm-qmd"
+keywords:
+  - Quarto
+  - PyCharm
+  - Jupyter
+  - literate programming
+  - reproducible research
+  - computational notebooks

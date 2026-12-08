@@ -87,6 +87,16 @@ w konfiguracji IDE, nigdy w projekcie:
   a powiadomienie proponuje *Restart Python*.
 - Sesja kończy się po *Restart*/*Stop*, zamknięciu projektu albo zamknięciu dokumentu (konfigurowalne).
 
+## Bezpieczeństwo
+
+- **Kod działa tylko w zaufanych projektach.** W projekcie otwartym w trybie Safe Mode uruchamianie komórek oraz
+  Quarto Render/Preview są blokowane, dopóki nie zaufasz projektowi.
+- Kod uruchamia się wyłącznie na Twoje polecenie (▶, skrót, pasek), nigdy przy samym otwarciu dokumentu.
+- Wyniki HTML i Plotly pochodzą z Twojego kodu. Osadzona przeglądarka może pokazać tylko własną stronę wyniku:
+  linki i okna popup otwierają się w zwykłej przeglądarce. To ogranicza nawigację, ale nie jest piaskownicą dla
+  niezaufanego HTML/JavaScript, więc traktuj wyniki jak kod, który je wygenerował.
+- plotly.js pochodzi z pakietu `plotly` w Twoim interpreterze, nigdy z internetu.
+
 ## Wymagania
 
 | Co                                    | Wymagane?   | Do czego                                                     |
@@ -145,3 +155,8 @@ Release. Jednorazową konfigurację podpisu i Marketplace opisuje [RELEASING.md]
   poprawnie.
 - Bardzo szerokie tabele są przycinane do szerokości edytora (pełne dane daje „Copy”). ipywidgets nie są obsługiwane.
 - Magie komórkowe `%%…` działają tylko w silniku Jupyter.
+
+## Cytowanie
+
+Jeśli używasz QMD Editor w pracy naukowej, zacytuj go: zob. [CITATION.cff](CITATION.cff) albo przycisk
+*Cite this repository* na stronie repozytorium w GitHubie.

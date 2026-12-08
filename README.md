@@ -88,6 +88,16 @@ configuration, never in the project:
   toolbar shows a warning and a notification offers *Restart Python*.
 - The session stops on *Restart* / *Stop*, when the project closes, or when the document is closed (configurable).
 
+## Security
+
+- **Code runs only in trusted projects.** In a project opened in Safe Mode, running chunks and Quarto Render /
+  Preview are refused until you trust the project.
+- Code runs only when you ask for it (▶, a shortcut or a toolbar action), never on opening a document.
+- HTML and Plotly outputs come from your own code. They are shown in an embedded browser that can display only its
+  own output page: links and popups open in the system browser. This restricts navigation; it is not a sandbox for
+  untrusted HTML or JavaScript, so treat outputs like the code that produced them.
+- plotly.js is loaded from your interpreter's `plotly` package, never from the internet.
+
 ## Requirements
 
 | What                                  | Required? | For                                                         |
@@ -186,6 +196,11 @@ not know which engine runs. Tracebacks from both engines are mapped to the line 
 - The built-in engine cannot interrupt a blocking C call (e.g. `time.sleep`) on Windows; the Jupyter engine can.
 - Very wide tables are clipped to the editor width (*Copy* gives the full data). ipywidgets are not supported.
 - Cell magics (`%%…`) work only in the Jupyter engine.
+
+## Citing
+
+If you use QMD Editor in research, please cite it: see [CITATION.cff](CITATION.cff) or *Cite this repository* on
+the GitHub page.
 
 ## License
 

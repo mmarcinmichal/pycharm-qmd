@@ -139,6 +139,7 @@ class QuartoService(private val project: Project) : Disposable {
 
     /** Builds the quarto command; QUARTO_PYTHON points Quarto at the same interpreter the chunks run in. */
     fun commandLine(file: VirtualFile, vararg args: String): GeneralCommandLine? {
+        if (!QmdTrust.checkCanExecute(project)) return null // quarto render / preview execute the chunks
         val quarto = QuartoCli.find()
         if (quarto == null) {
             NotificationGroupManager.getInstance().getNotificationGroup("Quarto QMD Runner")

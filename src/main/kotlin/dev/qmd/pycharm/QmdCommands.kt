@@ -53,6 +53,7 @@ object QmdCommands {
 
     /** RStudio Ctrl+Enter: the selection, or the current line; the caret then moves to the next line. */
     fun runSelectionOrLine(project: Project, editor: Editor) {
+        if (!QmdTrust.checkCanExecute(project)) return
         val doc = editor.document
         val sel = editor.selectionModel
         val (start, end) = if (sel.hasSelection()) sel.selectionStart to sel.selectionEnd
@@ -77,6 +78,7 @@ object QmdCommands {
     }
 
     fun runChunks(project: Project, editor: Editor, chunks: List<QmdChunk>, respectEval: Boolean) {
+        if (!QmdTrust.checkCanExecute(project)) return
         val file = fileOf(editor) ?: return
         val runnable = chunks.filter { it.isPython && !(respectEval && it.evalDisabled) }
         if (chunks.size == 1 && !chunks[0].isPython) {
@@ -123,6 +125,10 @@ object QmdCommands {
 
     fun restart(project: Project, file: VirtualFile) {
         clearInline(file) // a fresh session has none of the old variables
+        if (!QmdTrust.checkCanExecute(project)) {
+            project.service<QmdKernelService>().shutdown(file)
+            return
+        }
         val service = project.service<QmdKernelService>()
         service.executor.execute {
             try {

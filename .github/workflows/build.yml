@@ -44,9 +44,19 @@ jobs:
           python -m pip install --upgrade pip  # dependency groups (PEP 735) need pip >= 25.1
           python -m pip install --group test
           echo "QMD_TEST_PYTHON=$(python -c 'import sys; print(sys.executable)')" >> "$GITHUB_ENV"
+          # the exact environment of this run, to reproduce a failure with the same versions
+          python --version > python-environment.txt
+          python -m pip freeze >> python-environment.txt
 
       - name: Build plugin and run tests
         run: ./gradlew buildPlugin test --stacktrace
+
+      - name: Upload the Python environment (pip freeze)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: python-environment-${{ matrix.os }}
+          path: python-environment.txt
 
       - name: Upload test reports
         if: failure()

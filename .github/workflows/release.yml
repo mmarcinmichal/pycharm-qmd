@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: write
+  actions: read  # to check the Build workflow of the tagged commit
 
 jobs:
   release:
@@ -37,6 +38,18 @@ jobs:
             echo "::error::Tag $GITHUB_REF_NAME does not match pluginVersion=$version in gradle.properties"
             exit 1
           fi
+
+      # Never publish a commit whose tests have not passed on Linux, Windows and macOS.
+      - name: Require a green Build for exactly this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          green=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/build.yml/runs?head_sha=${GITHUB_SHA}&status=success" --jq '.total_count')
+          if [ "$green" = "0" ]; then
+            echo "::error::No successful Build run for ${GITHUB_SHA}. Push the commit to main, wait for a green Build, then tag it."
+            exit 1
+          fi
+          echo "Build passed for ${GITHUB_SHA} ($green successful run(s))."
 
       - name: Build and verify
         run: ./gradlew buildPlugin verifyPlugin
