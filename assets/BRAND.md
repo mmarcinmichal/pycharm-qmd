@@ -6,9 +6,9 @@ Typografia: Inter Display (napisy zamienione na krzywe; nie potrzeba instalacji 
 
 ## Gdzie są pliki
 - Ikona wtyczki: `src/main/resources/META-INF/pluginIcon.svg` (jasny motyw IDE) i `pluginIcon_dark.svg` (ciemny motyw IDE), 40 × 40 px, wektorowe. IDE wybiera wariant samo, `plugin.xml` nie wymaga zmian.
-- Logotypy, sygnety i eksporty PNG: `assets/`. README używa `assets/logo-light.svg`.
+- Logotypy, sygnety i eksporty PNG: `assets/`. README przełącza `logo-light.svg` / `logo-dark.svg` według motywu GitHuba (element `<picture>` poniżej).
 
-Wariant z automatycznym przełączaniem logotypu według motywu GitHuba:
+Nagłówek README z automatycznym przełączaniem logotypu według motywu GitHuba:
 
 ```html
 <picture>

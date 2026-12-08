@@ -1,0 +1,73 @@
+---
+title: "QMD Editor – demo 2: a document that renders"
+format:
+  html:
+    toc: true
+    code-fold: show
+jupyter: python3
+---
+
+This document runs without errors, so it works both interactively in PyCharm and with
+**Quarto Render / Preview** (Ctrl+Shift+K). It needs `pandas` and `matplotlib` in the Python interpreter.
+
+```{python}
+#| label: setup
+#| echo: false
+import math
+import pandas as pd
+import matplotlib.pyplot as plt
+
+miasto = "Warszawa"
+wynik = 42
+```
+
+## Inline expressions
+
+Obliczony wynik dla miasta **`{python} miasto`** to `{python} wynik`.
+Obliczenia w locie: brutto `{python} round(wynik * 1.23, 2)`, pierwiastek `{python} round(math.sqrt(wynik), 3)`.
+
+## A table
+
+```{python}
+#| label: tbl-cities
+#| tbl-cap: "Population density of Polish cities"
+df = pd.DataFrame({
+    "city": ["Warszawa", "Kraków", "Gdańsk", "Wrocław", "Poznań"],
+    "population_k": [1863, 804, 486, 674, 546],
+    "area_km2": [517.2, 326.9, 262.0, 292.8, 261.9],
+})
+df["density"] = (df.population_k * 1000 / df.area_km2).round(1)
+df
+```
+
+The densest city is **`{python} df.loc[df.density.idxmax(), "city"]`**
+(`{python} float(df.density.max())` people per km²). Inline values are inserted the way Quarto does it:
+strings as they are, other values with `repr()`, so convert numpy numbers with `float()` / `int()`.
+
+## A figure
+
+```{python}
+#| label: fig-density
+#| fig-cap: "Population density"
+fig, ax = plt.subplots(figsize=(6, 3))
+ax.bar(df.city, df.density, color="#46D9CD")
+ax.set_ylabel("people / km²")
+plt.show()
+```
+
+## Computation
+
+```{python}
+values = [math.sin(i / 5) for i in range(60)]
+print(f"{len(values)} points, mean = {sum(values) / len(values):.4f}")
+max(values)
+```
+
+## A chunk that is not executed
+
+`#| eval: false` keeps a chunk out of *Run All* and out of the rendered document's execution:
+
+```{python}
+#| eval: false
+raise RuntimeError("never executed")
+```

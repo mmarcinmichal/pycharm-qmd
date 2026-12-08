@@ -1,8 +1,14 @@
 ---
-title: "Quarto QMD Runner – demo"
+title: "QMD Editor – demo 1: interactive features"
 format: html
 jupyter: python3
 ---
+
+::: {.callout-note}
+This document showcases the editor features, **including errors and `input()` on purpose** (tracebacks,
+interrupts, stop-on-error). Run it chunk by chunk in PyCharm. It is *not* meant for `quarto render`, which stops
+at the first error. For a document that renders cleanly, see `demo-2.qmd`.
+:::
 
 ## Setup
 

@@ -1,5 +1,8 @@
 <p align="center">
-  <img alt="QMD Editor" src="assets/logo-light.svg" width="360">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+    <img alt="QMD Editor" src="assets/logo-light.svg" width="360">
+  </picture>
 </p>
 
 # QMD Editor for PyCharm
@@ -40,7 +43,8 @@ execution, while the document stays a plain, diff-friendly Markdown file.
   ```
 
   After the chunks run, every expression is evaluated in the same session and its value appears right after it
-  (`⇒ Warsaw`), with errors shown in red. Editing an expression hides its stale value. Use *Evaluate Inline
+  (`⇒ Warsaw`), with errors shown in red. Values are inserted as Quarto does: strings as they are, other values
+  via `repr()` (use `float()` / `int()` for numpy numbers). Editing an expression hides its stale value. Use *Evaluate Inline
   Expressions* to re-evaluate without running chunks.
 - **Quarto Preview** (Ctrl+Shift+K) runs `quarto preview` and shows a live-reloading preview tab in the IDE.
   **Quarto Render** runs `quarto render` and opens the result: HTML in the IDE, PDF / DOCX in the system application.
@@ -102,7 +106,8 @@ Install the Python packages into the project interpreter, e.g.
 1. Download the ZIP from the [latest release](https://github.com/mmarcinmichal/pycharm-qmd/releases) (or the
    `plugin-zip` artifact of a [CI run](https://github.com/mmarcinmichal/pycharm-qmd/actions)), or build it yourself.
 2. *Settings → Plugins → ⚙ → Install Plugin from Disk…* and select the ZIP.
-3. Restart PyCharm and open `samples/demo.qmd`.
+3. Restart PyCharm and open `samples/demo-1.qmd` (interactive features, including deliberate errors) or
+   `samples/demo-2.qmd` (an error-free document that also renders with Quarto).
 
 ## Compatibility
 

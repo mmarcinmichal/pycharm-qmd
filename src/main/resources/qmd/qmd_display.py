@@ -223,7 +223,12 @@ def install_builtin_plotly(display_plotly):
 
 # ---------------------------------------------------------------- inline expressions (`{python} expr`)
 def inline_text(value):
-    """Text that Quarto puts into the document for an inline expression: str(), or Markdown for display objects."""
+    """
+    Exactly what Quarto puts into the document for an inline expression: strings as they are, Markdown for display
+    objects, repr() for everything else (so a numpy scalar shows as np.float64(3.5), as in the rendered document).
+    """
+    if isinstance(value, str):
+        return value
     md = getattr(value, "_repr_markdown_", None)
     if callable(md) and not isinstance(value, type):
         try:
@@ -234,7 +239,10 @@ def inline_text(value):
                 return str(text)
         except Exception:  # noqa
             pass
-    return str(value)
+    try:
+        return repr(value)
+    except Exception as e:  # noqa
+        return "<repr failed: %r>" % (e,)
 
 
 class InlineText(object):

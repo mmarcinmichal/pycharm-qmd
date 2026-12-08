@@ -7,3 +7,8 @@ out/
 .kotlin/
 __pycache__/
 *.pyc
+
+# Quarto render output of the samples
+samples/*.html
+samples/*_files/
+samples/*.quarto_ipynb

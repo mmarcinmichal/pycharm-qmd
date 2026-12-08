@@ -329,10 +329,11 @@ class QmdPluginTest : BasePlatformTestCase() {
         #| echo: false
         miasto = "Warszawa"
         wynik = 42
+        lista = [1, "a"]
         ```
 
         Obliczony wynik dla miasta **`{python} miasto`** to `{python} wynik`.
-        Brutto: `{python} round(wynik * 1.23, 2)`, błąd: `{python} nie_ma`.
+        Brutto: `{python} round(wynik * 1.23, 2)`, błąd: `{python} nie_ma`, lista: `{python} lista`.
 
         ````markdown
         Example only: `{python} not_evaluated`
@@ -341,7 +342,7 @@ class QmdPluginTest : BasePlatformTestCase() {
 
     fun testInlineExpressionParser() {
         val exprs = QmdChunkParser.inlineExpressions(inlineDoc)
-        assertEquals(listOf("miasto", "wynik", "round(wynik * 1.23, 2)", "nie_ma"), exprs.map { it.expression })
+        assertEquals(listOf("miasto", "wynik", "round(wynik * 1.23, 2)", "nie_ma", "lista"), exprs.map { it.expression })
         val first = exprs[0]
         assertEquals("`{python} miasto`", inlineDoc.substring(first.start, first.end))
         assertTrue(QmdChunkParser.inlineExpressions("plain `code` and ```{python}``` and `{r} x`").isEmpty())
@@ -360,12 +361,14 @@ class QmdPluginTest : BasePlatformTestCase() {
             QmdCommands.runAll(project, editor)
             waitForOutputs(doc)
             val deadline = System.currentTimeMillis() + 30_000
-            while (QmdInlineValues.values(doc).size < 4 && System.currentTimeMillis() < deadline) {
+            while (QmdInlineValues.values(doc).size < 5 && System.currentTimeMillis() < deadline) {
                 PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
                 Thread.sleep(50)
             }
             val values = QmdInlineValues.values(doc)
-            assertEquals(engine, listOf("miasto", "wynik", "round(wynik * 1.23, 2)", "nie_ma"), values.map { it.first })
+            assertEquals(engine, listOf("miasto", "wynik", "round(wynik * 1.23, 2)", "nie_ma", "lista"), values.map { it.first })
+            // Quarto's rule: strings as they are, everything else repr()
+            assertEquals("[1, 'a']", values[4].second.text)
             assertEquals(listOf("Warszawa", "42", "51.66"), values.take(3).map { it.second.text })
             assertTrue(values.take(3).all { it.second.ok })
             assertFalse(values[3].second.ok)
@@ -374,7 +377,7 @@ class QmdPluginTest : BasePlatformTestCase() {
             // inline inlays are in the editor, right after each expression
             val inlays = editor.inlayModel.getInlineElementsInRange(0, doc.textLength)
                 .filter { it.renderer is QmdInlineValueRenderer }
-            assertEquals(4, inlays.size)
+            assertEquals(5, inlays.size)
             val firstEnd = inlineDoc.indexOf("`{python} miasto`") + "`{python} miasto`".length
             assertEquals(firstEnd, inlays.minOf { it.offset })
             if (engine == "builtin") renderInlineToPng(editor, inlays, "build/qmd-render-inline.png")
@@ -384,7 +387,7 @@ class QmdPluginTest : BasePlatformTestCase() {
                 val at = doc.text.indexOf("{python} wynik`") + "{python} wynik".length
                 doc.insertString(at, " + 1")
             }
-            assertEquals(listOf("miasto", "round(wynik * 1.23, 2)", "nie_ma"), QmdInlineValues.values(doc).map { it.first })
+            assertEquals(listOf("miasto", "round(wynik * 1.23, 2)", "nie_ma", "lista"), QmdInlineValues.values(doc).map { it.first })
 
             // a restart clears every value (the session lost its variables)
             QmdCommands.restart(project, myFixture.file.virtualFile)

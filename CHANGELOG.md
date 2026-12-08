@@ -1,21 +1,26 @@
 # Changelog
 
 All notable changes to QMD Editor. The format follows [Keep a Changelog](https://keepachangelog.com/).
+Keep the entries short and user-facing: the section of the current version is shown as "What's New" in
+*Settings → Plugins*.
+
+## [Unreleased]
 
 ## [0.4.0] - 2026-12-08
 
 ### Added
-- Settings page (*Settings → Tools → QMD Editor*): engine, interpreter override, Quarto CLI path, stopping the
-  session when the document is closed. Stored per user, never in the project.
-- Session lifecycle: renaming / moving a document keeps its session; an interpreter change is detected and a
-  restart is offered; closing a document stops its session (configurable).
-- The embedded browser only shows its own output page: links and popups open in the system browser.
-- Plugin icon, English README (Polish in `README.pl.md`), GitHub Releases workflow.
-- CI runs the tests on Linux, Windows and macOS.
+- Settings page (*Settings → Tools → QMD Editor*): engine, interpreter, Quarto CLI path.
+- Renaming or moving a document keeps its Python session.
+- Interpreter changes are detected and a restart is offered.
+- Closing a document frees its Python session (configurable).
+- New plugin icon and *What's New* notes.
 
 ### Changed
-- The Python process starts and code is submitted off the UI thread; outputs appear as *queued* immediately.
-- Plugin ID `io.github.mmarcinmichal.qmd`, name *QMD Editor*. Uninstall earlier builds before installing.
+- Python starts in the background: the editor never waits for it.
+- Links in HTML / Plotly outputs open in the system browser.
+- Inline values match `quarto render` exactly (strings as they are, other values via `repr()`).
+- Two samples: `demo-1.qmd` (interactive features) and `demo-2.qmd` (renders with Quarto).
+- New plugin ID: uninstall earlier builds before installing this one.
 
 ## [0.3.0] - 2026-12-08
 

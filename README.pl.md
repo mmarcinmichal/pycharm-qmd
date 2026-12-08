@@ -1,5 +1,8 @@
 <p align="center">
-  <img alt="QMD Editor" src="assets/logo-light.svg" width="360">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+    <img alt="QMD Editor" src="assets/logo-light.svg" width="360">
+  </picture>
 </p>
 
 # QMD Editor – wtyczka do PyCharma
@@ -99,7 +102,8 @@ w konfiguracji IDE, nigdy w projekcie:
 1. Pobierz ZIP z [najnowszego wydania](https://github.com/mmarcinmichal/pycharm-qmd/releases) (albo artefakt
    `plugin-zip` z [przebiegu CI](https://github.com/mmarcinmichal/pycharm-qmd/actions)) lub zbuduj go sam.
 2. *Settings → Plugins → ⚙ → Install Plugin from Disk…* i wskaż ZIP.
-3. Zrestartuj PyCharma i otwórz `samples/demo.qmd`.
+3. Zrestartuj PyCharma i otwórz `samples/demo-1.qmd` (funkcje interaktywne, także celowe błędy) albo
+   `samples/demo-2.qmd` (dokument bez błędów, który renderuje się też w Quarto).
 
 ## Kompatybilność
 
