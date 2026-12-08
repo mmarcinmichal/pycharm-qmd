@@ -12,3 +12,9 @@ __pycache__/
 samples/*.html
 samples/*_files/
 samples/*.quarto_ipynb
+
+# Plugin signing material: never commit (it belongs in GitHub secrets / a password manager)
+*.pem
+*.crt
+*.key
+*.p12

@@ -67,6 +67,20 @@ intellijPlatform {
             untilBuild = providers.gradleProperty("pluginUntilBuild")
         }
     }
+    // Author signature (signPlugin) and JetBrains Marketplace upload (publishPlugin). The secrets come only from
+    // environment variables (GitHub Actions secrets in CI), never from files in the repository:
+    //   CERTIFICATE_CHAIN     content of chain.crt (PEM)
+    //   PRIVATE_KEY           content of the encrypted private key (PEM)
+    //   PRIVATE_KEY_PASSWORD  its password
+    //   PUBLISH_TOKEN         JetBrains Marketplace token
+    signing {
+        certificateChain = providers.environmentVariable("CERTIFICATE_CHAIN")
+        privateKey = providers.environmentVariable("PRIVATE_KEY")
+        password = providers.environmentVariable("PRIVATE_KEY_PASSWORD")
+    }
+    publishing {
+        token = providers.environmentVariable("PUBLISH_TOKEN")
+    }
     pluginVerification {
         failureLevel = listOf(
             FailureLevel.COMPATIBILITY_PROBLEMS,
@@ -79,6 +93,11 @@ intellijPlatform {
                 .forEach { create(IntelliJPlatformType.PyCharm, it) }
         }
     }
+}
+
+// verifyPluginSignature checks the ZIP produced by signPlugin
+tasks.verifyPluginSignature {
+    dependsOn(tasks.signPlugin)
 }
 
 changelog {

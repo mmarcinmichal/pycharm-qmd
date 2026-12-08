@@ -1,6 +1,11 @@
 name: Release
 
-# Push a tag "v<pluginVersion>" (e.g. v0.4.0) to publish the plugin ZIP as a GitHub Release.
+# Push a tag "v<pluginVersion>" (e.g. v0.5.0) to publish the plugin.
+#
+# Optional repository secrets (Settings → Secrets and variables → Actions):
+#   CERTIFICATE_CHAIN, PRIVATE_KEY, PRIVATE_KEY_PASSWORD  -> the ZIP is signed (signPlugin) and the signature verified
+#   PUBLISH_TOKEN                                         -> the signed ZIP is uploaded to the JetBrains Marketplace
+# Without them the workflow still builds, verifies and attaches the unsigned ZIP to the GitHub Release.
 on:
   push:
     tags: ["v*"]
@@ -10,8 +15,11 @@ permissions:
 
 jobs:
   release:
-    name: Build, verify & publish
+    name: Build, verify, sign & publish
     runs-on: ubuntu-latest
+    env:
+      HAS_SIGNING: ${{ secrets.PRIVATE_KEY != '' && secrets.CERTIFICATE_CHAIN != '' }}
+      HAS_PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v7
 
@@ -33,10 +41,29 @@ jobs:
       - name: Build and verify
         run: ./gradlew buildPlugin verifyPlugin
 
+      - name: Sign the plugin and verify the signature
+        if: env.HAS_SIGNING == 'true'
+        env:
+          CERTIFICATE_CHAIN: ${{ secrets.CERTIFICATE_CHAIN }}
+          PRIVATE_KEY: ${{ secrets.PRIVATE_KEY }}
+          PRIVATE_KEY_PASSWORD: ${{ secrets.PRIVATE_KEY_PASSWORD }}
+        run: ./gradlew signPlugin verifyPluginSignature
+
+      - name: Publish to the JetBrains Marketplace
+        if: env.HAS_SIGNING == 'true' && env.HAS_PUBLISH_TOKEN == 'true'
+        env:
+          CERTIFICATE_CHAIN: ${{ secrets.CERTIFICATE_CHAIN }}
+          PRIVATE_KEY: ${{ secrets.PRIVATE_KEY }}
+          PRIVATE_KEY_PASSWORD: ${{ secrets.PRIVATE_KEY_PASSWORD }}
+          PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
+        run: ./gradlew publishPlugin
+
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" build/distributions/*.zip \
+          # prefer the signed ZIP when the plugin was signed
+          zip=$(ls build/distributions/*-signed.zip 2>/dev/null || ls build/distributions/*.zip)
+          gh release create "$GITHUB_REF_NAME" $zip \
             --title "QMD Editor $GITHUB_REF_NAME" \
             --notes "See [CHANGELOG.md](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/CHANGELOG.md). Install: Settings → Plugins → ⚙ → Install Plugin from Disk… and select the attached ZIP."

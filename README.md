@@ -151,7 +151,8 @@ org.gradle.java.installations.paths=<JDK 25 directory>
 **CI** (`.github/workflows/build.yml`) builds the plugin and runs the tests with a real Python on Linux, Windows and
 macOS, publishes the ZIP as an artifact and runs the Plugin Verifier. **Releases**
 (`.github/workflows/release.yml`): bump `pluginVersion`, update `CHANGELOG.md`, then push a tag `v<pluginVersion>`.
-The workflow builds, verifies and attaches the ZIP to a GitHub Release.
+The workflow builds and verifies the plugin, signs it, uploads it to the JetBrains Marketplace and attaches it to a
+GitHub Release. See [RELEASING.md](RELEASING.md) for the one-time signing and Marketplace setup.
 
 ## Architecture
 

@@ -134,7 +134,8 @@ PyCharm `pycharmPath=…`, JDK 25 `org.gradle.java.installations.paths=…`) trz
 nigdy w repozytorium.
 
 **Wydanie:** podbij `pluginVersion`, uzupełnij `CHANGELOG.md` i wypchnij tag `v<pluginVersion>`. Workflow
-`release.yml` zbuduje i zweryfikuje wtyczkę, a ZIP dołączy do GitHub Release.
+`release.yml` zbuduje, zweryfikuje i podpisze wtyczkę, wyśle ją do JetBrains Marketplace i dołączy ZIP do GitHub
+Release. Jednorazową konfigurację podpisu i Marketplace opisuje [RELEASING.md](RELEASING.md).
 
 ## Ograniczenia
 
