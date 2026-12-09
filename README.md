@@ -7,7 +7,9 @@
 
 # QMD Editor for PyCharm
 
-[![Build](https://github.com/mmarcinmichal/pycharm-qmd/actions/workflows/build.yml/badge.svg)](https://github.com/mmarcinmichal/pycharm-qmd/actions/workflows/build.yml)
+[![Build](https://github.com/mmarcinmichal/pycharm-qmd/actions/workflows/build.yml/badge.svg?branch=main&event=push)](https://github.com/mmarcinmichal/pycharm-qmd/actions/workflows/build.yml?query=branch%3Amain+event%3Apush)
+[![JetBrains Marketplace](https://img.shields.io/jetbrains/plugin/v/37173-qmd-editor?label=Marketplace)](https://plugins.jetbrains.com/plugin/37173-qmd-editor)
+[![Downloads](https://img.shields.io/jetbrains/plugin/d/37173-qmd-editor)](https://plugins.jetbrains.com/plugin/37173-qmd-editor)
 
 **Interactive computational documents for PyCharm.** Run the Python chunks of Quarto (`.qmd`) documents right in
 the editor, RStudio style: click ▶ next to a chunk and its output appears directly below it. Notebook-style
@@ -114,9 +116,11 @@ Install the Python packages into the project interpreter, e.g.
 
 ## Installation
 
-1. Download the ZIP from the [latest release](https://github.com/mmarcinmichal/pycharm-qmd/releases) (or the
-   `plugin-zip` artifact of a [CI run](https://github.com/mmarcinmichal/pycharm-qmd/actions)), or build it yourself.
-2. *Settings → Plugins → ⚙ → Install Plugin from Disk…* and select the ZIP.
+1. *Settings → Plugins → Marketplace*, search for **QMD Editor** and click *Install*
+   ([plugin page](https://plugins.jetbrains.com/plugin/37173-qmd-editor)). Updates arrive through the IDE.
+2. Alternatively, download the signed ZIP from the [latest release](https://github.com/mmarcinmichal/pycharm-qmd/releases)
+   (or the `plugin-zip` artifact of a [CI run](https://github.com/mmarcinmichal/pycharm-qmd/actions)), or build it
+   yourself, then *Settings → Plugins → ⚙ → Install Plugin from Disk…* and select the ZIP.
 3. Restart PyCharm and open `samples/demo-1.qmd` (interactive features, including deliberate errors) or
    `samples/demo-2.qmd` (an error-free document that also renders with Quarto).
 

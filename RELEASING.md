@@ -3,7 +3,7 @@
 ## Every release
 
 1. Add the user-facing highlights of the new version to `CHANGELOG.md` (they become *What's New* in the IDE).
-2. Bump `pluginVersion` in `gradle.properties` and commit.
+2. Bump `pluginVersion` in `gradle.properties` and `version` / `date-released` in `CITATION.cff`, then commit.
 3. Wait for a green [Build](https://github.com/mmarcinmichal/pycharm-qmd/actions/workflows/build.yml).
 4. Tag and push:
 

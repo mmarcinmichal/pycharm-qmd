@@ -6,7 +6,10 @@ Keep the entries short and user-facing: the section of the current version is sh
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-09
+
 ### Added
+- Available on the JetBrains Marketplace: install and update QMD Editor from *Settings → Plugins*.
 - Projects opened in Safe Mode never run code: trust the project to run chunks or Quarto.
 - `CITATION.cff`: cite QMD Editor in publications ("Cite this repository" on GitHub).
 

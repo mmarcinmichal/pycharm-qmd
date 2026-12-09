@@ -7,7 +7,9 @@
 
 # QMD Editor – wtyczka do PyCharma
 
-[![Build](https://github.com/mmarcinmichal/pycharm-qmd/actions/workflows/build.yml/badge.svg)](https://github.com/mmarcinmichal/pycharm-qmd/actions/workflows/build.yml)
+[![Build](https://github.com/mmarcinmichal/pycharm-qmd/actions/workflows/build.yml/badge.svg?branch=main&event=push)](https://github.com/mmarcinmichal/pycharm-qmd/actions/workflows/build.yml?query=branch%3Amain+event%3Apush)
+[![JetBrains Marketplace](https://img.shields.io/jetbrains/plugin/v/37173-qmd-editor?label=Marketplace)](https://plugins.jetbrains.com/plugin/37173-qmd-editor)
+[![Downloads](https://img.shields.io/jetbrains/plugin/d/37173-qmd-editor)](https://plugins.jetbrains.com/plugin/37173-qmd-editor)
 
 **Interaktywne dokumenty obliczeniowe w PyCharmie.** Uruchamianie komórek Pythona w dokumentach Quarto (`.qmd`)
 w stylu RStudio: klikasz ▶ przy komórce, a wynik pojawia się bezpośrednio pod nią w edytorze. Praca jak w notebooku,
@@ -109,9 +111,11 @@ w konfiguracji IDE, nigdy w projekcie:
 
 ## Instalacja
 
-1. Pobierz ZIP z [najnowszego wydania](https://github.com/mmarcinmichal/pycharm-qmd/releases) (albo artefakt
-   `plugin-zip` z [przebiegu CI](https://github.com/mmarcinmichal/pycharm-qmd/actions)) lub zbuduj go sam.
-2. *Settings → Plugins → ⚙ → Install Plugin from Disk…* i wskaż ZIP.
+1. *Settings → Plugins → Marketplace*, wyszukaj **QMD Editor** i kliknij *Install*
+   ([strona wtyczki](https://plugins.jetbrains.com/plugin/37173-qmd-editor)). Aktualizacje przychodzą przez IDE.
+2. Alternatywnie pobierz podpisany ZIP z [najnowszego wydania](https://github.com/mmarcinmichal/pycharm-qmd/releases)
+   (albo artefakt `plugin-zip` z [przebiegu CI](https://github.com/mmarcinmichal/pycharm-qmd/actions)) lub zbuduj go
+   sam, a potem *Settings → Plugins → ⚙ → Install Plugin from Disk…* i wskaż ZIP.
 3. Zrestartuj PyCharma i otwórz `samples/demo-1.qmd` (funkcje interaktywne, także celowe błędy) albo
    `samples/demo-2.qmd` (dokument bez błędów, który renderuje się też w Quarto).
 
